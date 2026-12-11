@@ -24,7 +24,7 @@ Keep commits small and frequent, with descriptive messages. Every commit that an
 <1 or 2 lines on what changed, why, and how AI assisted>
 
 
-Co-authored-by: OpenCode <AI@users.noreply.github.com>
+Co-authored-by: OpenCode <opencode-agent[bot]@users.noreply.github.com>
 ```
 
 ## Agent skills
