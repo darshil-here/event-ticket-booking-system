@@ -1,0 +1,3 @@
+# Vercel frontend with a free-tier Render backend
+
+The frontend will deploy as a static site on Vercel and the Express backend as a single long-lived web service on Render's free tier, with separate Neon branches or databases for dev, test, and prod. The free tier is a deliberate MVP trade-off: the service spins down when idle and the first request after that pays a cold-start wake-up, which we will document in the README rather than hide with keep-alive ping hacks or a paid instance. An all-Vercel serverless backend was rejected because short-lived invocations fight the standard `pg` connection-pool model; paid always-on hosts (Render paid, Railway, Fly.io) remain the upgrade path if cold starts become unacceptable.
