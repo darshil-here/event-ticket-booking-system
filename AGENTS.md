@@ -2,7 +2,7 @@ Follow these rules on every task.
 
 ## 1. Skills
 
-- Matt Pocock's skills only. Use only Matt Pocock's skills in this repo. Do not invoke skills from global or personal skill directories.
+- Matt Pocock's skills only. Use only Matt Pocock's skills in this repo.
 - Choosing a skill. If you are unsure which skill applies, run `/ask-matt`.
 - Incremental delivery. Do not use `/implement-spec`. Work in small vertical tickets so each change stays reviewable.
 - Ambiguity. If an edge case or requirement is unclear during implementation, list the options and trade-offs before writing code.
@@ -25,3 +25,18 @@ Keep commits small and frequent, with descriptive messages. Every commit that an
 
 
 Co-authored-by: OpenCode <AI@users.noreply.github.com>
+```
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs for this repo live as GitHub issues. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Five canonical triage labels are used as-is (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
