@@ -86,8 +86,9 @@ export function HomePage() {
   // hand-edited ones the API may reject) is forwarded to the search API.
   const searchQuery: EventSearchParams = {}
   for (const key of SEARCH_PARAM_KEYS) {
-    const value = searchParams.get(key)
-    if (value !== null) searchQuery[key] = value
+    const values = searchParams.getAll(key)
+    if (values.length === 1) searchQuery[key] = values[0] ?? ''
+    else if (values.length > 1) searchQuery[key] = values
   }
 
   const urlName = searchParams.get('name') ?? ''
@@ -252,6 +253,13 @@ export function HomePage() {
   }
 
   const clearFilters = () => {
+    // Reset drafts synchronously too: text typed within the debounce
+    // window and invalid price drafts never reached the URL, so URL
+    // resync alone would leave (or reinstate) them.
+    setNameInput('')
+    setVenueInput('')
+    setMinPriceInput('')
+    setMaxPriceInput('')
     setSearchParams({})
   }
 

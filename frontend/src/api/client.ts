@@ -176,16 +176,16 @@ export function fetchEvents(
  * values pass through to the server unchanged.
  */
 export interface EventSearchParams {
-  name?: string
-  venue?: string
-  category?: string
-  from?: string
-  to?: string
-  minPricePaise?: string
-  maxPricePaise?: string
-  page?: string
-  sort?: string
-  includePast?: string
+  name?: string | string[]
+  venue?: string | string[]
+  category?: string | string[]
+  from?: string | string[]
+  to?: string | string[]
+  minPricePaise?: string | string[]
+  maxPricePaise?: string | string[]
+  page?: string | string[]
+  sort?: string | string[]
+  includePast?: string | string[]
 }
 
 const EVENT_SEARCH_PARAM_KEYS: (keyof EventSearchParams)[] = [
@@ -211,7 +211,14 @@ export function buildEventSearchQuery(
   const query = new URLSearchParams()
   for (const key of EVENT_SEARCH_PARAM_KEYS) {
     const value = params[key]
-    if (value !== undefined) query.set(key, value)
+    if (value === undefined) continue
+    // Repeated values are forwarded as repeated parameters so the server
+    // rejects them instead of the first value silently winning.
+    if (Array.isArray(value)) {
+      for (const entry of value) query.append(key, entry)
+    } else {
+      query.append(key, value)
+    }
   }
   query.set('limit', '20')
   return query
