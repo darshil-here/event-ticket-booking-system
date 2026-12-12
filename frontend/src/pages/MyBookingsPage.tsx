@@ -7,7 +7,7 @@ import {
   type Booking,
   type BookingStatus,
 } from '../api/client'
-import { useMyBookings } from '../api/useMyBookings'
+import { MY_BOOKINGS_QUERY_KEY, useMyBookings } from '../api/useMyBookings'
 import { useAuth } from '../auth/auth-context'
 import { AppShell } from '../components/AppShell'
 import { ErrorAlert } from '../components/ErrorAlert'
@@ -18,9 +18,9 @@ const PAGE_SIZE = 20
 /**
  * Cancellation for one booking, shown only while the booking is confirmed
  * and its event has not started at render time. Confirming calls the API;
- * on success both the bookings history and the event seat counts refresh
- * from the server (no optimistic updates), and a server rejection (for
- * example the event just started) surfaces as the server's message.
+ * on success both the bookings history and the event's SeatsAvailable
+ * refresh from the server (no optimistic updates), and a server rejection
+ * (for example the event just started) surfaces as the server's message.
  */
 function CancelBookingControl({ booking, now }: { booking: Booking; now: number }) {
   const { token } = useAuth()
@@ -31,7 +31,7 @@ function CancelBookingControl({ booking, now }: { booking: Booking; now: number 
   const cancelMutation = useMutation({
     mutationFn: () => cancelBooking(token as string, booking.id),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['my-bookings'] })
+      void queryClient.invalidateQueries({ queryKey: MY_BOOKINGS_QUERY_KEY })
       void queryClient.invalidateQueries({ queryKey: ['events'] })
     },
   })
@@ -102,7 +102,7 @@ function CancelBookingControl({ booking, now }: { booking: Booking; now: number 
 
 export function MyBookingsPage() {
   const { token } = useAuth()
-  const [statusFilter, setStatusFilter] = useState<BookingStatus | ''>('')
+  const [statusFilter, setStatusFilter] = useState<BookingStatus | null>(null)
   const [page, setPage] = useState(1)
 
   // Refreshed periodically so the client-side started check catches an
@@ -130,7 +130,7 @@ export function MyBookingsPage() {
     : 1
 
   const handleStatusChange = (value: string) => {
-    setStatusFilter(value as BookingStatus | '')
+    setStatusFilter(value === '' ? null : (value as BookingStatus))
     setPage(1)
   }
 
@@ -144,7 +144,7 @@ export function MyBookingsPage() {
         </label>
         <select
           id="my-bookings-status"
-          value={statusFilter}
+          value={statusFilter ?? ''}
           onChange={(changeEvent) => handleStatusChange(changeEvent.target.value)}
           className="mt-1 w-full rounded-md border border-neutral-300 px-3 py-2 sm:w-56"
         >
@@ -164,7 +164,7 @@ export function MyBookingsPage() {
 
       {result && result.total === 0 && (
         <p className="mt-4 text-neutral-600">
-          {statusFilter === ''
+          {statusFilter === null
             ? 'No bookings yet.'
             : 'No bookings match this status.'}
         </p>

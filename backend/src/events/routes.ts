@@ -1,6 +1,7 @@
 import { Router, type RequestHandler } from "express";
 import {
   adminAccessRequired,
+  currentUserId,
   requireAdmin,
   type AuthenticatedRequest,
 } from "../auth/middleware.js";
@@ -101,10 +102,7 @@ export function createEventsRouter({
     try {
       const id = parseEventId(req.params.id);
       const { tickets } = parseBookEventBody(req.body);
-      const userId = (req as AuthenticatedRequest).user?.id;
-      if (!userId) {
-        throw new ApiError(401, "unauthorized", "Invalid or expired access token.");
-      }
+      const userId = currentUserId(req as AuthenticatedRequest);
       const { booking, event } = await bookEventSeats(db, {
         userId,
         eventId: id,

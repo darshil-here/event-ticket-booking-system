@@ -3,7 +3,7 @@ import type { BookingStatus } from "../db/schema.js";
 import {
   collectPagination,
   isRecord,
-  UUID_PATTERN,
+  parseUuidId,
   type FieldIssue,
 } from "../events/validation.js";
 
@@ -99,15 +99,7 @@ export function parseMyBookingsQuery(
   return { status, page, limit };
 }
 
-/**
- * Validate a route :id as a UUID before it reaches Postgres, so malformed
- * ids are a clean 400 instead of a database 22P02 surfacing as a 500.
- */
+/** Validate a booking route :id as a UUID (see parseUuidId). */
 export function parseBookingId(value: unknown): string {
-  if (typeof value !== "string" || !UUID_PATTERN.test(value)) {
-    throw new ApiError(400, "validation_error", "Validation failed.", [
-      { field: "id", message: "Booking id must be a valid UUID." },
-    ]);
-  }
-  return value;
+  return parseUuidId(value, "Booking");
 }

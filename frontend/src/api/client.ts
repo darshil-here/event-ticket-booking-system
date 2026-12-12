@@ -322,12 +322,12 @@ export interface BookingsPage {
 /** The caller's bookings newest-first, optionally filtered by status. */
 export function fetchMyBookings(
   token: string,
-  status: BookingStatus | '',
+  status: BookingStatus | null,
   page = 1,
   limit = 20,
 ): Promise<BookingsPage> {
   const query = new URLSearchParams()
-  if (status !== '') query.set('status', status)
+  if (status !== null) query.set('status', status)
   query.set('page', String(page))
   query.set('limit', String(limit))
   return apiRequest<BookingsPage>(`/api/bookings/me?${query.toString()}`, { token })

@@ -258,20 +258,25 @@ export function parseCreateEventBody(
   };
 }
 
-export const UUID_PATTERN =
+const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Validate a route :id as a UUID before it reaches Postgres, so malformed
  * ids are a clean 400 instead of a database 22P02 surfacing as a 500.
+ * The label names the resource in the 400 message ("Event", "Booking").
  */
-export function parseEventId(value: unknown): string {
+export function parseUuidId(value: unknown, label: string): string {
   if (typeof value !== "string" || !UUID_PATTERN.test(value)) {
     throw validationError([
-      { field: "id", message: "Event id must be a valid UUID." },
+      { field: "id", message: `${label} id must be a valid UUID.` },
     ]);
   }
   return value;
+}
+
+export function parseEventId(value: unknown): string {
+  return parseUuidId(value, "Event");
 }
 
 const DEFAULT_PAGE = 1;

@@ -863,7 +863,7 @@ describe("POST /api/bookings/:id/cancel", () => {
     });
 
     // The conditional cancel rolled back with the failed seat restore:
-    // the booking is still confirmed and the seat count is untouched.
+    // the booking is still confirmed and SeatsAvailable is untouched.
     expect(await bookingStatusOf(pool, bookingId)).toBe("confirmed");
     expect(await seatsAvailableOf(pool, eventId)).toBe(7);
   });
