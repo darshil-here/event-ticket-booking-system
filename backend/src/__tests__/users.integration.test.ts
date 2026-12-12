@@ -65,6 +65,15 @@ describe("users table", () => {
     ).rejects.toThrow(/check|invalid|violates/i);
   });
 
+  it("rejects a non-normalised email at the database level", async () => {
+    await expect(
+      pool.query(
+        "INSERT INTO users (email, password_hash, role) VALUES ($1, $2, 'user')",
+        [" Mixed@Example.com ", "hash-value"],
+      ),
+    ).rejects.toThrow(/check|violates/i);
+  });
+
   it("requires a password hash", async () => {
     await expect(
       pool.query("INSERT INTO users (email, role) VALUES ($1, 'user')", [
