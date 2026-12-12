@@ -32,6 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>(() =>
     storedToken() ? 'loading' : 'unauthenticated',
   )
+  const [sessionExpired, setSessionExpired] = useState(false)
   const tokenRef = useRef<string | null>(token)
 
   /**
@@ -51,11 +52,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('unauthenticated')
   }, [])
 
-  // Authenticated 401s anywhere in the app clear the session here.
-  useEffect(() => {
-    setUnauthorizedHandler(clearSession)
-    return () => setUnauthorizedHandler(null)
+  // A 401 from any token-bearing call means the session is gone or expired:
+  // flag it (so the login page can explain) and clear exactly once.
+  const handleUnauthorized = useCallback(() => {
+    setSessionExpired(true)
+    clearSession()
   }, [clearSession])
+
+  useEffect(() => {
+    setUnauthorizedHandler(handleUnauthorized)
+    return () => setUnauthorizedHandler(null)
+  }, [handleUnauthorized])
 
   // Restore the session from the stored token on load (state already holds it).
   useEffect(() => {
@@ -90,6 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, response.accessToken)
     setToken(response.accessToken)
     setUser(response.user)
+    setSessionExpired(false)
     setStatus('authenticated')
     return response.user
   }, [])
@@ -109,6 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     // A token kept after a transient restore failure lives only in storage.
     if (tokenRef.current === null) tokenRef.current = storedToken()
+    setSessionExpired(false)
     clearSession()
   }, [clearSession])
 
@@ -118,11 +127,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       token,
       isAdmin: user?.role === 'admin',
+      sessionExpired,
       login,
       register,
       logout,
     }),
-    [status, user, token, login, register, logout],
+    [status, user, token, sessionExpired, login, register, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

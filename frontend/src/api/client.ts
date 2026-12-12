@@ -46,8 +46,12 @@ export interface ApiRequestOptions {
   method?: string
   body?: unknown
   token?: string | null
-  /** True for calls made with a session token; a 401 then clears the session. */
-  authenticated?: boolean
+  /**
+   * Public calls (login, registration) pass true: their 401 is a form error
+   * and must never clear a session. Any other token-bearing call that
+   * returns 401 clears the session via the unauthorized handler.
+   */
+  public?: boolean
 }
 
 async function toApiError(response: Response): Promise<ApiError> {
@@ -74,7 +78,7 @@ export async function apiRequest<T>(
   path: string,
   options: ApiRequestOptions = {},
 ): Promise<T> {
-  const { method = 'GET', body, token, authenticated = false } = options
+  const { method = 'GET', body, token, public: isPublic = false } = options
 
   const headers = new Headers()
   if (body !== undefined) headers.set('Content-Type', 'application/json')
@@ -92,7 +96,7 @@ export async function apiRequest<T>(
   }
 
   if (!response.ok) {
-    if (response.status === 401 && authenticated && token) {
+    if (response.status === 401 && token && !isPublic) {
       unauthorizedHandler?.()
     }
     throw await toApiError(response)
@@ -108,6 +112,7 @@ export function login(email: string, password: string): Promise<AuthResponse> {
   return apiRequest<AuthResponse>('/api/auth/login', {
     method: 'POST',
     body: { email, password },
+    public: true,
   })
 }
 
@@ -115,9 +120,10 @@ export function register(email: string, password: string): Promise<AuthResponse>
   return apiRequest<AuthResponse>('/api/auth/register', {
     method: 'POST',
     body: { email, password },
+    public: true,
   })
 }
 
 export function fetchCurrentUser(token: string): Promise<User> {
-  return apiRequest<User>('/api/auth/me', { token, authenticated: true })
+  return apiRequest<User>('/api/auth/me', { token })
 }

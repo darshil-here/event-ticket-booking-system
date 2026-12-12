@@ -12,9 +12,9 @@ export function RegisterPage() {
 
   return (
     <AuthForm
-      heading="Create account"
-      submitLabel="Create account"
-      alternatePrompt="Already have an account?"
+      heading="Register"
+      submitLabel="Register"
+      alternatePrompt="Already registered?"
       alternateLinkLabel="Sign in"
       alternateTo="/login"
       onSubmit={async (email, password) => {

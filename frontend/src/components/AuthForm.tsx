@@ -5,6 +5,7 @@ import { ApiError } from '../api/client'
 interface AuthFormProps {
   heading: string
   submitLabel: string
+  notice?: string
   alternatePrompt: string
   alternateLinkLabel: string
   alternateTo: string
@@ -14,6 +15,7 @@ interface AuthFormProps {
 export function AuthForm({
   heading,
   submitLabel,
+  notice,
   alternatePrompt,
   alternateLinkLabel,
   alternateTo,
@@ -45,6 +47,11 @@ export function AuthForm({
     <main className="flex min-h-screen items-center justify-center bg-neutral-50 px-4 text-neutral-900">
       <div className="w-full max-w-sm rounded-xl bg-white p-8 shadow">
         <h1 className="mb-6 text-2xl font-semibold">{heading}</h1>
+        {notice && (
+          <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            {notice}
+          </p>
+        )}
         <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
           {error && (
             <p

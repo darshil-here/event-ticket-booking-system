@@ -1,23 +1,26 @@
 import type { ReactNode } from 'react'
-import { Navigate, useLocation } from 'react-router-dom'
+import { Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/auth-context'
+import { RequireAuth } from './RequireAuth'
 
-/**
- * Client-side convenience guard for the admin area. The server remains
- * authoritative: admin endpoints reject regular users with 403 regardless.
- */
-export function RequireAdmin({ children }: { children: ReactNode }) {
-  const { status, isAdmin } = useAuth()
-  const location = useLocation()
-
-  if (status === 'loading') {
-    return <p role="status">Loading…</p>
-  }
-  if (status !== 'authenticated') {
-    return <Navigate to="/login" replace state={{ from: location }} />
-  }
+function AdminOnly({ children }: { children: ReactNode }) {
+  const { isAdmin } = useAuth()
   if (!isAdmin) {
     return <Navigate to="/" replace />
   }
   return <>{children}</>
+}
+
+/**
+ * Client-side convenience guard for the admin area, layered on RequireAuth
+ * so loading and unauthenticated handling live in exactly one place. The
+ * server remains authoritative: admin endpoints reject regular users with
+ * 403 regardless.
+ */
+export function RequireAdmin({ children }: { children: ReactNode }) {
+  return (
+    <RequireAuth>
+      <AdminOnly>{children}</AdminOnly>
+    </RequireAuth>
+  )
 }

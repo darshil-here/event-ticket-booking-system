@@ -3,7 +3,7 @@ import { useAuth } from '../auth/auth-context'
 import { AuthForm } from '../components/AuthForm'
 
 export function LoginPage() {
-  const { status, login } = useAuth()
+  const { status, sessionExpired, login } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -19,8 +19,11 @@ export function LoginPage() {
     <AuthForm
       heading="Sign in"
       submitLabel="Sign in"
+      notice={
+        sessionExpired ? 'Your session has expired. Please sign in again.' : undefined
+      }
       alternatePrompt="New here?"
-      alternateLinkLabel="Create account"
+      alternateLinkLabel="Register"
       alternateTo="/register"
       onSubmit={async (email, password) => {
         await login(email, password)
