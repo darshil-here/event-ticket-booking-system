@@ -53,8 +53,6 @@ jobs:
         run: pnpm typecheck
       - name: Apply migrations to the empty test database
         run: pnpm --filter backend db:migrate
-      # Frontend tests land with the auth slice (#3); its script passes
-      # explicitly with no test files until then instead of being skipped.
       - name: Test
         run: pnpm test
       - name: Build
