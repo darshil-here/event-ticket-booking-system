@@ -340,3 +340,80 @@ describe('admin event creation', () => {
     expect(captured.body).toBeNull()
   })
 })
+
+describe('events query cache', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  function countingCatalogueHandler(
+    events: EventItem[],
+    requests: string[],
+  ): FetchHandler {
+    const handler = catalogueHandler(events)
+    return (url, init) => {
+      requests.push(url)
+      return handler(url, init)
+    }
+  }
+
+  it('serves the dashboard list from cache when navigating back from detail', async () => {
+    const requests: string[] = []
+    const events = [eventFixture(1)]
+    renderApp('/', countingCatalogueHandler(events, requests))
+    const user = userEvent.setup()
+
+    const link = await screen.findByRole('link', { name: 'Event 1' })
+    await user.click(link)
+    expect(
+      await screen.findByRole('heading', { name: 'Event 1' }),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: /back to events/i }))
+    expect(await screen.findByText('Event 1')).toBeInTheDocument()
+
+    const listRequests = requests.filter((url) =>
+      url.includes('/api/events?'),
+    )
+    expect(listRequests).toHaveLength(1)
+  })
+
+  it('refetches the admin list after creating an event', async () => {
+    const requests: string[] = []
+    const events: EventItem[] = []
+    const captured: CapturedPost = { body: null }
+    const inner = adminHandler(
+      events,
+      (body) => {
+        const created = eventFixture(1, {
+          eventCode: String(body.eventCode),
+          name: String(body.name),
+          venue: String(body.venue),
+          category: body.category as EventItem['category'],
+          startsAt: String(body.startsAt),
+          pricePaise: Number(body.pricePaise),
+          capacity: Number(body.capacity),
+          seatsAvailable: Number(body.capacity),
+        })
+        events.push(created)
+        return { status: 201, body: created }
+      },
+      captured,
+    )
+    const counting: FetchHandler = (url, init) => {
+      requests.push(url)
+      return inner(url, init)
+    }
+    renderApp('/admin', counting)
+
+    const user = await fillValidEventForm()
+    await user.click(screen.getByRole('button', { name: /create event/i }))
+
+    expect(await screen.findByText('Rock Fest')).toBeInTheDocument()
+    const listRequests = requests.filter((url) =>
+      url.includes('/api/events?'),
+    )
+    expect(listRequests.length).toBeGreaterThanOrEqual(2)
+  })
+})
