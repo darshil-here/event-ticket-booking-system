@@ -2,11 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   ApiError,
   apiRequest,
+  buildEventSearchQuery,
   createEvent,
   fetchEvent,
   fetchEvents,
   login,
   register,
+  searchEvents,
   setUnauthorizedHandler,
 } from './client'
 import { errorBody, mockApiFetch, regularUser } from '../test/mockApi'
@@ -155,5 +157,47 @@ describe('events api client', () => {
     expect(init.method).toBe('POST')
     expect(JSON.parse(String(init.body))).toEqual(input)
     expect(new Headers(init.headers).get('Authorization')).toBe('Bearer token-123')
+  })
+
+  it('searchEvents requests the search endpoint with API parameter names and a fixed limit of 20', async () => {
+    const fetchMock = mockApiFetch(() => ({
+      status: 200,
+      body: { data: [sampleEvent], page: 2, limit: 20, total: 1 },
+    }))
+
+    const result = await searchEvents('token-123', {
+      name: 'rock fest',
+      category: 'concert',
+      minPricePaise: '150000',
+      page: '2',
+    })
+
+    expect(result).toEqual({ data: [sampleEvent], page: 2, limit: 20, total: 1 })
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe(
+      'http://localhost:3000/api/events/search?name=rock+fest&category=concert&minPricePaise=150000&page=2&limit=20',
+    )
+    expect(new Headers(init.headers).get('Authorization')).toBe('Bearer token-123')
+  })
+
+  it('buildEventSearchQuery preserves provided parameters in a stable order and always appends limit=20', () => {
+    const query = buildEventSearchQuery({
+      includePast: 'true',
+      sort: 'desc',
+      maxPricePaise: '200000',
+      to: '2026-12-21T23:59:59.999Z',
+      venue: 'City Arena',
+      from: '2026-12-20T00:00:00.000Z',
+      name: 'rock',
+      category: 'concert',
+      minPricePaise: '100',
+      page: '3',
+    })
+
+    expect(query.toString()).toBe(
+      'name=rock&venue=City+Arena&category=concert&from=2026-12-20T00%3A00%3A00.000Z&to=2026-12-21T23%3A59%3A59.999Z&minPricePaise=100&maxPricePaise=200000&page=3&sort=desc&includePast=true&limit=20',
+    )
+    expect(buildEventSearchQuery({}).toString()).toBe('limit=20')
+    expect(buildEventSearchQuery({ name: undefined }).toString()).toBe('limit=20')
   })
 })

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { formatEventStart, formatPricePaise, rupeesToPaise } from './format'
+import {
+  formatEventStart,
+  formatPricePaise,
+  instantToLocalDayInput,
+  localDayEndInstant,
+  localDayStartInstant,
+  paiseStringToRupeesInput,
+  rupeesToPaise,
+} from './format'
 
 describe('formatPricePaise', () => {
   it('renders paise as Indian rupees', () => {
@@ -47,4 +55,55 @@ describe('rupeesToPaise', () => {
       expect(rupeesToPaise(input)).toBeNull()
     },
   )
+})
+
+describe('paiseStringToRupeesInput', () => {
+  it.each([
+    ['150000', '1500'],
+    ['150050', '1500.50'],
+    ['150005', '1500.05'],
+    ['0', '0'],
+    ['1', '0.01'],
+    ['99', '0.99'],
+    ['-100', '-1'],
+    ['-150050', '-1500.50'],
+  ])('renders paise string %j as %j rupees', (input, expected) => {
+    expect(paiseStringToRupeesInput(input)).toBe(expected)
+  })
+
+  it.each(['', 'abc', '10.5'])('passes non-paise string %j through unchanged', (input) => {
+    expect(paiseStringToRupeesInput(input)).toBe(input)
+  })
+})
+
+describe('local day to instant conversion', () => {
+  it('maps a local calendar day to start-of-day and end-of-day UTC instants', () => {
+    expect(localDayStartInstant('2026-12-20')).toBe(
+      new Date(2026, 11, 20).toISOString(),
+    )
+    expect(localDayEndInstant('2026-12-20')).toBe(
+      new Date(2026, 11, 20, 23, 59, 59, 999).toISOString(),
+    )
+  })
+
+  it.each(['', 'not-a-day', '2026/12/20', '2026-13-01', '2026-02-30'])(
+    'rejects invalid day %j',
+    (input) => {
+      expect(localDayStartInstant(input)).toBeNull()
+      expect(localDayEndInstant(input)).toBeNull()
+    },
+  )
+})
+
+describe('instantToLocalDayInput', () => {
+  it('renders the local calendar day of an instant', () => {
+    const afternoon = new Date(2026, 11, 20, 15, 30).toISOString()
+    const endOfDay = new Date(2026, 11, 20, 23, 59, 59, 999).toISOString()
+    expect(instantToLocalDayInput(afternoon)).toBe('2026-12-20')
+    expect(instantToLocalDayInput(endOfDay)).toBe('2026-12-20')
+  })
+
+  it.each(['', 'garbage'])('renders invalid instant %j as empty', (input) => {
+    expect(instantToLocalDayInput(input)).toBe('')
+  })
 })
