@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useNavigate } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -195,30 +195,48 @@ describe('dashboard search and URL-synced filters', () => {
 
     expect(await screen.findByText('Jazz Night')).toBeInTheDocument()
 
-    vi.useFakeTimers()
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    await user.type(screen.getByLabelText('Name'), 'rock')
-    expect(screen.getByLabelText('Name')).toHaveValue('rock')
+    // Rapid changes in the same tick coalesce into one debounced update:
+    // synchronously after the changes, no name query can have fired yet.
+    const nameInput = screen.getByLabelText('Name')
+    fireEvent.change(nameInput, { target: { value: 'r' } })
+    fireEvent.change(nameInput, { target: { value: 'ro' } })
+    fireEvent.change(nameInput, { target: { value: 'rock' } })
+    expect(nameInput).toHaveValue('rock')
     expect(
-      searchRequests(requests).some(
-        (url) => new URL(url).searchParams.get('name') === 'rock',
+      searchRequests(requests).some((url) =>
+        new URL(url).searchParams.has('name'),
       ),
     ).toBe(false)
 
-    act(() => {
-      vi.advanceTimersByTime(300)
-    })
-    vi.useRealTimers()
-
+    await waitFor(() =>
+      expect(
+        searchRequests(requests)
+          .map((url) => new URL(url).searchParams.get('name'))
+          .filter((name) => name !== null),
+      ).toEqual(['rock']),
+    )
     await waitFor(() =>
       expect(screen.queryByText('Jazz Night')).not.toBeInTheDocument(),
     )
     expect(screen.getByText('Rock Fest')).toBeInTheDocument()
+
+    // Venue debounces the same way, preserving the name filter.
+    const venueInput = screen.getByLabelText('Venue')
+    fireEvent.change(venueInput, { target: { value: 'city' } })
     expect(
       searchRequests(requests).some(
-        (url) => new URL(url).searchParams.get('name') === 'rock',
+        (url) => new URL(url).searchParams.get('venue') === 'city',
       ),
-    ).toBe(true)
+    ).toBe(false)
+
+    await waitFor(() =>
+      expect(
+        searchRequests(requests).some((url) => {
+          const params = new URL(url).searchParams
+          return params.get('name') === 'rock' && params.get('venue') === 'city'
+        }),
+      ).toBe(true),
+    )
   })
 
   it('restores filter values and page from the URL on load, sending API parameter names with limit 20', async () => {
