@@ -347,12 +347,16 @@ describe("POST /api/events", () => {
         .set("Authorization", `Bearer ${admin.token}`)
         .send(createEventPayload({ startsAt, code }));
 
-    // Before now, exactly now, and unparseable values are all rejected.
+    // Before now, exactly now, unparseable values, and non-ISO-8601
+    // instants (date-only, offset-less, natural language) are all rejected.
     for (const startsAt of [
       "2026-12-12T11:59:59.999Z",
       "2026-12-12T12:00:00.000Z",
       "not-a-date",
       "",
+      "2026-12-20",
+      "2026-12-20T18:30:00",
+      "Dec 20 2026 18:30:00",
       123456,
       null,
     ]) {
@@ -365,6 +369,12 @@ describe("POST /api/events", () => {
     // One millisecond after now is in the future.
     const justFuture = await post("2026-12-12T12:00:00.001Z");
     expect(justFuture.status).toBe(201);
+
+    // ISO instants with an explicit offset are valid and stored as the
+    // same instant in UTC.
+    const offset = await post("2026-12-20T18:30:00+05:30", "offset-show");
+    expect(offset.status).toBe(201);
+    expect(offset.body.startsAt).toBe("2026-12-20T13:00:00.000Z");
   });
 
   it("requires integer non-negative pricePaise and capacity", async () => {
