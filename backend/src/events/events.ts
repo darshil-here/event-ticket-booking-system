@@ -1,3 +1,4 @@
+import { asc, gt, sql } from "drizzle-orm";
 import { events, type Event, type EventCategory } from "../db/schema.js";
 import type { Db } from "../auth/users.js";
 import type { CreateEventInput } from "./validation.js";
@@ -31,6 +32,35 @@ export function toEventRepresentation(row: Event): EventRepresentation {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
+}
+
+export interface UpcomingEventsPage {
+  events: Event[];
+  total: number;
+}
+
+/**
+ * List events starting strictly after `now` (sold-out events included),
+ * soonest first with id as the deterministic tie-break, plus the total
+ * upcoming count for the pagination envelope.
+ */
+export async function listUpcomingEvents(
+  db: Db,
+  options: { now: Date; page: number; limit: number },
+): Promise<UpcomingEventsPage> {
+  const upcoming = gt(events.startsAt, options.now);
+  const [countRow] = await db
+    .select({ total: sql<number>`count(*)::int` })
+    .from(events)
+    .where(upcoming);
+  const rows = await db
+    .select()
+    .from(events)
+    .where(upcoming)
+    .orderBy(asc(events.startsAt), asc(events.id))
+    .limit(options.limit)
+    .offset((options.page - 1) * options.limit);
+  return { events: rows as Event[], total: countRow?.total ?? 0 };
 }
 
 /** Create an event with every seat initially available. */

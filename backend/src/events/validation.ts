@@ -210,3 +210,74 @@ export function parseCreateEventBody(
     capacity: capacity as number,
   };
 }
+
+const DEFAULT_PAGE = 1;
+const DEFAULT_LIMIT = 20;
+const MAX_LIMIT = 100;
+
+export interface Pagination {
+  page: number;
+  limit: number;
+}
+
+function parsePositiveCount(
+  value: unknown,
+  field: "page" | "limit",
+  message: string,
+  issues: FieldIssue[],
+): number | undefined {
+  if (typeof value !== "string" || !/^\d+$/.test(value)) {
+    issues.push({ field, message });
+    return undefined;
+  }
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+    issues.push({ field, message });
+    return undefined;
+  }
+  return parsed;
+}
+
+/**
+ * Parse page/limit query params (defaults 1/20, limit at most 100).
+ * Anything present but not a positive whole number — including repeated
+ * params, which arrive as arrays — is a 400 naming the offending field.
+ */
+export function parsePagination(query: Record<string, unknown>): Pagination {
+  const issues: FieldIssue[] = [];
+
+  let page = DEFAULT_PAGE;
+  if (query.page !== undefined) {
+    page =
+      parsePositiveCount(
+        query.page,
+        "page",
+        "Page must be a positive whole number.",
+        issues,
+      ) ?? page;
+  }
+
+  let limit = DEFAULT_LIMIT;
+  if (query.limit !== undefined) {
+    const parsedLimit = parsePositiveCount(
+      query.limit,
+      "limit",
+      `Limit must be a whole number between 1 and ${MAX_LIMIT}.`,
+      issues,
+    );
+    if (parsedLimit !== undefined && parsedLimit > MAX_LIMIT) {
+      issues.push({
+        field: "limit",
+        message: `Limit must be a whole number between 1 and ${MAX_LIMIT}.`,
+      });
+    } else if (parsedLimit !== undefined) {
+      limit = parsedLimit;
+    }
+  }
+
+  if (issues.length > 0) {
+    throw validationError(issues);
+  }
+
+  return { page, limit };
+}

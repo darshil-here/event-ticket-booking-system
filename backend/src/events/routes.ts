@@ -3,8 +3,12 @@ import { requireAdmin } from "../auth/middleware.js";
 import { isUniqueViolation, type Db } from "../auth/users.js";
 import type { Clock } from "../clock.js";
 import { ApiError } from "../errors.js";
-import { insertEvent, toEventRepresentation } from "./events.js";
-import { parseCreateEventBody } from "./validation.js";
+import {
+  insertEvent,
+  listUpcomingEvents,
+  toEventRepresentation,
+} from "./events.js";
+import { parseCreateEventBody, parsePagination } from "./validation.js";
 
 export interface EventsRouterDeps {
   db: Db;
@@ -18,6 +22,27 @@ export function createEventsRouter({
   requireAuth,
 }: EventsRouterDeps): Router {
   const router = Router();
+
+  router.get("/", requireAuth, async (req, res, next) => {
+    try {
+      const { page, limit } = parsePagination(
+        req.query as Record<string, unknown>,
+      );
+      const { events: rows, total } = await listUpcomingEvents(db, {
+        now: clock.now(),
+        page,
+        limit,
+      });
+      res.status(200).json({
+        data: rows.map(toEventRepresentation),
+        page,
+        limit,
+        total,
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
 
   router.post("/", requireAuth, requireAdmin, async (req, res, next) => {
     try {
