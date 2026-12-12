@@ -217,6 +217,21 @@ describe("POST /api/auth/login", () => {
     expect(wrongPassword.body.error.code).toBe("invalid_credentials");
   });
 
+  it("returns the generic 401 for a syntactically invalid email, like any bad credential", async () => {
+    await register(app, "ada@example.com", "password-123").expect(201);
+
+    const wrongPassword = await request(app)
+      .post("/api/auth/login")
+      .send({ email: "ada@example.com", password: "password-999" });
+    for (const email of ["not-an-email", "ada@", ""]) {
+      const res = await request(app)
+        .post("/api/auth/login")
+        .send({ email, password: "password-123" });
+      expect(res.status).toBe(401);
+      expect(res.body).toEqual(wrongPassword.body);
+    }
+  });
+
   it("returns 401 (not 400) for a short password attempt at login", async () => {
     await register(app, "ada@example.com", "password-123").expect(201);
 
