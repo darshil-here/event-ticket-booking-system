@@ -539,4 +539,36 @@ describe('dashboard filter history navigation', () => {
       expect(screen.queryByText('Jazz Night')).not.toBeInTheDocument(),
     )
   })
+
+  it('does not push a duplicate history entry when text filters settle unchanged', async () => {
+    const events = [
+      eventFixture(1, { name: 'Rock Fest' }),
+      eventFixture(2, { name: 'Jazz Night' }),
+    ]
+    const requests: string[] = []
+    localStorage.setItem('accessToken', 'stored-token')
+    mockApiFetch(searchHandler(events, requests))
+    render(
+      <MemoryRouter initialEntries={['/', '/?name=rock']} initialIndex={1}>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+        <HistoryProbe />
+      </MemoryRouter>,
+    )
+    const user = userEvent.setup()
+
+    expect(await screen.findByText('Rock Fest')).toBeInTheDocument()
+
+    // Let the debounce settle at idle: it must not navigate.
+    await new Promise((resolve) => setTimeout(resolve, 400))
+
+    await user.click(screen.getByRole('button', { name: /probe back/i }))
+
+    // One back press reaches the unfiltered entry directly.
+    expect(await screen.findByText('Jazz Night')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByLabelText('Name')).toHaveValue(''),
+    )
+  })
 })
