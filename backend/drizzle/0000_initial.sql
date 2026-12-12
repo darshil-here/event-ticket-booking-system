@@ -1,0 +1,2 @@
+-- Initial migration: intentionally empty. Domain tables land in later tickets (Users, Events, Bookings).
+-- Proves the Drizzle migrator applies cleanly to an empty database.
