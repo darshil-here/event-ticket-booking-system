@@ -1,5 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { fetchEvents, type EventsPage } from './client'
+import {
+  buildEventSearchQuery,
+  fetchEvents,
+  searchEvents,
+  type EventSearchParams,
+  type EventsPage,
+} from './client'
 
 /**
  * Upcoming-events page under the shared `events` query prefix, so creating
@@ -13,6 +19,23 @@ export function useEventsPage(
   return useQuery<EventsPage>({
     queryKey: ['events', 'list', page, limit],
     queryFn: () => fetchEvents(token as string, page, limit),
+    enabled: token !== null,
+  })
+}
+
+/**
+ * Filtered events page under the same `events` prefix. The query key is
+ * the built API query string, so any URL filter or page change is a
+ * distinct cached result, and back/forward navigation restores it.
+ */
+export function useEventSearch(
+  token: string | null,
+  params: EventSearchParams,
+) {
+  const queryString = buildEventSearchQuery(params).toString()
+  return useQuery<EventsPage>({
+    queryKey: ['events', 'search', queryString],
+    queryFn: () => searchEvents(token as string, params),
     enabled: token !== null,
   })
 }

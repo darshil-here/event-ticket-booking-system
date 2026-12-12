@@ -170,6 +170,63 @@ export function fetchEvents(
   return apiRequest<EventsPage>(`/api/events?page=${page}&limit=${limit}`, { token })
 }
 
+/**
+ * Search parameters using the API parameter names. Values are raw query
+ * strings — the dashboard URL is the source of truth, so hand-edited
+ * values pass through to the server unchanged.
+ */
+export interface EventSearchParams {
+  name?: string
+  venue?: string
+  category?: string
+  from?: string
+  to?: string
+  minPricePaise?: string
+  maxPricePaise?: string
+  page?: string
+  sort?: string
+  includePast?: string
+}
+
+const EVENT_SEARCH_PARAM_KEYS: (keyof EventSearchParams)[] = [
+  'name',
+  'venue',
+  'category',
+  'from',
+  'to',
+  'minPricePaise',
+  'maxPricePaise',
+  'page',
+  'sort',
+  'includePast',
+]
+
+/**
+ * Build the search query in a stable parameter order. The page size is
+ * fixed at 20 in v1 and never comes from the dashboard URL.
+ */
+export function buildEventSearchQuery(
+  params: EventSearchParams,
+): URLSearchParams {
+  const query = new URLSearchParams()
+  for (const key of EVENT_SEARCH_PARAM_KEYS) {
+    const value = params[key]
+    if (value !== undefined) query.set(key, value)
+  }
+  query.set('limit', '20')
+  return query
+}
+
+export function searchEvents(
+  token: string,
+  params: EventSearchParams = {},
+): Promise<EventsPage> {
+  return apiRequest<EventsPage>(
+    `/api/events/search?${buildEventSearchQuery(params).toString()}`,
+    { token },
+  )
+}
+
 export function fetchEvent(token: string, id: string): Promise<EventItem> {
   return apiRequest<EventItem>(`/api/events/${id}`, { token })
 }

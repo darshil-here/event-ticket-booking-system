@@ -34,3 +34,61 @@ export function rupeesToPaise(input: string): number | null {
   if (!Number.isSafeInteger(paise)) return null
   return paise
 }
+
+/**
+ * Render an integer-paise string from a URL parameter as a rupees input
+ * value, for example "150050" -> "1500.50" and "-100" -> "-1". Strings
+ * that are not whole paise pass through unchanged so a hand-edited value
+ * stays visible (and invalid) instead of being silently rewritten.
+ */
+export function paiseStringToRupeesInput(value: string): string {
+  const trimmed = value.trim()
+  if (!/^-?\d+$/.test(trimmed)) return value
+
+  const negative = trimmed.startsWith('-')
+  const digits = negative ? trimmed.slice(1) : trimmed
+  const whole = digits.length > 2 ? digits.slice(0, -2) : '0'
+  const fraction = digits.slice(-2).padStart(2, '0')
+  const sign = negative ? '-' : ''
+  return fraction === '00' ? `${sign}${whole}` : `${sign}${whole}.${fraction}`
+}
+
+function parseLocalDay(day: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day.trim())
+  if (!match) return null
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const date = Number(match[3])
+  const parsed = new Date(year, month - 1, date)
+  if (
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() !== month - 1 ||
+    parsed.getDate() !== date
+  ) {
+    return null
+  }
+  return parsed
+}
+
+/** Map a local calendar day (YYYY-MM-DD) to its start-of-day UTC instant. */
+export function localDayStartInstant(day: string): string | null {
+  const parsed = parseLocalDay(day)
+  return parsed ? parsed.toISOString() : null
+}
+
+/** Map a local calendar day (YYYY-MM-DD) to its end-of-day UTC instant. */
+export function localDayEndInstant(day: string): string | null {
+  const parsed = parseLocalDay(day)
+  if (!parsed) return null
+  parsed.setHours(23, 59, 59, 999)
+  return parsed.toISOString()
+}
+
+/** Render an ISO instant as the viewer's local calendar day, or '' if invalid. */
+export function instantToLocalDayInput(instant: string): string {
+  const parsed = new Date(instant)
+  if (Number.isNaN(parsed.getTime())) return ''
+  const month = String(parsed.getMonth() + 1).padStart(2, '0')
+  const date = String(parsed.getDate()).padStart(2, '0')
+  return `${parsed.getFullYear()}-${month}-${date}`
+}
