@@ -87,7 +87,7 @@ describe('event catalogue dashboard and detail', () => {
     expect(screen.getAllByText(/2026/).length).toBeGreaterThan(0)
     expect(screen.getByText(/2,500\.50/)).toBeInTheDocument()
     expect(screen.getByText(/100 seats available/)).toBeInTheDocument()
-    expect(screen.getByText(/0 seats available/)).toBeInTheDocument()
+    expect(screen.getByText(/\b0 seats available/)).toBeInTheDocument()
     expect(screen.getByText(/sold out/i)).toBeInTheDocument()
   })
 
