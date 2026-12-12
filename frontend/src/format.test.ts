@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   formatEventStart,
   formatPricePaise,
+  instantToLocalDateTimeInput,
   instantToLocalDayInput,
   localDayEndInstant,
   localDayStartInstant,
@@ -93,6 +94,17 @@ describe('local day to instant conversion', () => {
       expect(localDayEndInstant(input)).toBeNull()
     },
   )
+})
+
+describe('instantToLocalDateTimeInput', () => {
+  it('renders the local date and time of an instant for a datetime-local input', () => {
+    const instant = new Date(2026, 11, 20, 18, 30, 5).toISOString()
+    expect(instantToLocalDateTimeInput(instant)).toBe('2026-12-20T18:30:05')
+  })
+
+  it.each(['', 'garbage'])('renders invalid instant %j as empty', (input) => {
+    expect(instantToLocalDateTimeInput(input)).toBe('')
+  })
 })
 
 describe('instantToLocalDayInput', () => {
