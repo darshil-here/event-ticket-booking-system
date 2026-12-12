@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError, fetchEvent } from '../api/client'
 import { useAuth } from '../auth/auth-context'
+import { AdminEventControls } from '../components/AdminEventControls'
 import { AppShell } from '../components/AppShell'
 import { BookingControl } from '../components/BookingControl'
 import { EventMeta } from '../components/EventMeta'
@@ -62,6 +63,7 @@ export function EventDetailPage() {
           <p className="mt-1 text-sm text-neutral-600">
             Capacity: {event.capacity}
           </p>
+          <AdminEventControls event={event} />
           <BookingControl event={event} />
         </div>
       )}

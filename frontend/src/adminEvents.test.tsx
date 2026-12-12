@@ -225,7 +225,10 @@ async function adminListItem(name: string): Promise<HTMLElement> {
 function expectedLocalDateTimeInput(iso: string): string {
   const date = new Date(iso)
   const pad = (value: number) => String(value).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+  const seconds = pad(date.getSeconds())
+  const local = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${seconds}`
+  // A datetime-local input drops a zero seconds component from its value.
+  return seconds === '00' ? local.slice(0, -3) : local
 }
 
 describe('admin event management list', () => {

@@ -84,6 +84,22 @@ export function localDayEndInstant(day: string): string | null {
   return parsed.toISOString()
 }
 
+/**
+ * Render an ISO instant as the viewer's local date and time for a
+ * `datetime-local` input (YYYY-MM-DDTHH:mm:ss), or '' if invalid.
+ */
+export function instantToLocalDateTimeInput(instant: string): string {
+  const parsed = new Date(instant)
+  if (Number.isNaN(parsed.getTime())) return ''
+  const pad = (value: number) => String(value).padStart(2, '0')
+  const month = pad(parsed.getMonth() + 1)
+  const day = pad(parsed.getDate())
+  const hours = pad(parsed.getHours())
+  const minutes = pad(parsed.getMinutes())
+  const seconds = pad(parsed.getSeconds())
+  return `${parsed.getFullYear()}-${month}-${day}T${hours}:${minutes}:${seconds}`
+}
+
 /** Render an ISO instant as the viewer's local calendar day, or '' if invalid. */
 export function instantToLocalDayInput(instant: string): string {
   const parsed = new Date(instant)

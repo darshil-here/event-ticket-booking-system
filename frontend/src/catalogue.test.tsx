@@ -24,6 +24,7 @@ function eventFixture(index: number, overrides: Partial<EventItem> = {}): EventI
     pricePaise: 150000,
     capacity: 100,
     seatsAvailable: 100,
+    hasBookings: false,
     createdAt: '2026-12-12T00:00:00.000Z',
     updatedAt: '2026-12-12T00:00:00.000Z',
     ...overrides,
@@ -173,7 +174,7 @@ function adminHandler(
 ): FetchHandler {
   return (url, init) => {
     if (url.endsWith('/api/auth/me')) return { status: 200, body: adminUser }
-    if (url.includes('/api/events?')) {
+    if (url.includes('/api/events?') || url.includes('/api/events/search?')) {
       const page = Number(new URL(url).searchParams.get('page') ?? '1')
       const start = (page - 1) * 20
       return {
@@ -414,9 +415,10 @@ describe('events query cache', () => {
     await user.click(screen.getByRole('button', { name: /create event/i }))
 
     expect(await screen.findByText('Rock Fest')).toBeInTheDocument()
-    const listRequests = requests.filter((url) =>
-      url.includes('/api/events?'),
+    const listRequests = requests.filter(
+      (url) =>
+        url.includes('/api/events?') || url.includes('/api/events/search?'),
     )
-    expect(listRequests.length).toBeGreaterThanOrEqual(2) // admin list still uses the catalogue endpoint
+    expect(listRequests.length).toBeGreaterThanOrEqual(2) // the admin list refetched after creating
   })
 })
