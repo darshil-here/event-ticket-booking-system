@@ -2,12 +2,11 @@ import cors from "cors";
 import express, { type Express } from "express";
 import helmet from "helmet";
 import type { Pool } from "pg";
-import pino from "pino";
 import { systemClock, type Clock } from "./clock.js";
 import type { AppConfig } from "./config.js";
 import { errorHandler, notFoundHandler } from "./errors.js";
 import { createHealthHandler } from "./health.js";
-import type { Logger } from "./logger.js";
+import { createLogger, type Logger } from "./logger.js";
 
 export interface CreateAppOptions {
   config: AppConfig;
@@ -27,7 +26,8 @@ export function createApp({
   clock = systemClock,
   logger,
 }: CreateAppOptions): Express {
-  const log: Logger = logger ?? pino({ level: "silent" });
+  const log: Logger =
+    logger ?? createLogger(config.nodeEnv === "test" ? "silent" : "info");
   const app = express();
 
   // Exactly one reverse-proxy hop (Render) so client IPs are correct.

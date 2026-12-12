@@ -1,4 +1,3 @@
-import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 
 export interface CreatePoolOptions {
@@ -7,8 +6,11 @@ export interface CreatePoolOptions {
 
 /**
  * Runtime pool for the single-instance deployment: at most 5 connections
- * against the Neon pooled endpoint. Migrations use a direct connection
- * via drizzle-kit instead (see drizzle.config.ts).
+ * against the Neon pooled endpoint. Connection and query timeouts are
+ * bounded so an unreachable database fails promptly (e.g. /health can
+ * report degraded) instead of hanging until OS TCP timeouts.
+ * Migrations use a direct connection via drizzle-kit instead (see
+ * drizzle.config.ts).
  */
 export function createPool(
   databaseUrl: string,
@@ -17,10 +19,7 @@ export function createPool(
   return new Pool({
     connectionString: databaseUrl,
     max: 5,
-    connectionTimeoutMillis: options.connectionTimeoutMillis,
+    connectionTimeoutMillis: options.connectionTimeoutMillis ?? 5_000,
+    query_timeout: 10_000,
   });
-}
-
-export function createDb(pool: Pool): NodePgDatabase {
-  return drizzle(pool);
 }

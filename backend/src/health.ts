@@ -1,7 +1,7 @@
 import type { RequestHandler } from "express";
 import type { Pool } from "pg";
 import type { Clock } from "./clock.js";
-import type { Logger } from "./logger.js";
+import { errorLogFields, type Logger } from "./logger.js";
 
 export interface HealthDeps {
   pool: Pick<Pool, "query">;
@@ -20,7 +20,10 @@ export function createHealthHandler({ pool, clock, logger }: HealthDeps): Reques
       await pool.query("SELECT 1");
       res.status(200).json({ status: "ok", database: "ok", timestamp });
     } catch (err) {
-      logger.error({ err }, "health check failed: database SELECT 1 failed");
+      logger.error(
+        errorLogFields(err),
+        "health check failed: database SELECT 1 failed",
+      );
       res.status(503).json({ status: "degraded", database: "error", timestamp });
     }
   };

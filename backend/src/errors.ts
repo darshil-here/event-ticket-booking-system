@@ -1,5 +1,5 @@
 import type { ErrorRequestHandler, RequestHandler, Response } from "express";
-import type { Logger } from "./logger.js";
+import { errorLogFields, type Logger } from "./logger.js";
 
 /**
  * The one standard error envelope used by every failure response:
@@ -63,7 +63,7 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
 
     if (err instanceof ApiError) {
       if (err.status >= 500) {
-        logger.error({ err }, "request failed");
+        logger.error(errorLogFields(err), "request failed");
       } else {
         logger.warn({ status: err.status, code: err.code }, "request rejected");
       }
@@ -85,7 +85,7 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
       return;
     }
 
-    logger.error({ err }, "request failed");
+    logger.error(errorLogFields(err), "request failed");
     sendError(res, 500, "internal_error", "Internal server error.");
   };
 }
