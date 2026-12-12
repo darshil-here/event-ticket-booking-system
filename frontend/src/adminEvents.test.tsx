@@ -353,6 +353,30 @@ describe('admin event management list', () => {
     expect(screen.getByText('Free Show')).toBeInTheDocument()
   })
 
+  it('returns to the previous page when deleting the last event on a page', async () => {
+    const events = Array.from({ length: 21 }, (_, index) =>
+      eventFixture({
+        id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+        name: `Event ${index + 1}`,
+      }),
+    )
+    const server = adminServer(events, adminUser)
+    renderApp('/admin', server.handler)
+    const user = userEvent.setup()
+
+    expect(await screen.findByText('Event 1')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^next$/i }))
+    expect(await screen.findByText('Event 21')).toBeInTheDocument()
+    expect(screen.getByText(/page 2 of 2/i)).toBeInTheDocument()
+
+    const item = within(await adminListItem('Event 21'))
+    await user.click(item.getByRole('button', { name: /^delete$/i }))
+
+    expect(await screen.findByText('Event 1')).toBeInTheDocument()
+    expect(screen.getByText(/page 1 of 1/i)).toBeInTheDocument()
+    expect(screen.queryByText('Event 21')).not.toBeInTheDocument()
+  })
+
   it('does not offer edit or add-seats for a started event, while delete still follows hasBookings', async () => {
     const events = [
       eventFixture({
@@ -581,6 +605,39 @@ describe('admin add-seats', () => {
       'This event has already started.',
     )
     expect(item.getByText(/100 seats available/)).toBeInTheDocument()
+  })
+
+  it('shows the seats field detail when the server rejects an overflowing addition', async () => {
+    const events = [eventFixture()]
+    const server = adminServer(events, adminUser, {
+      forcedAddSeatsResult: {
+        status: 400,
+        body: {
+          error: {
+            code: 'validation_error',
+            message: 'Validation failed.',
+            details: [
+              {
+                field: 'seats',
+                message: 'Seats would exceed the maximum capacity.',
+              },
+            ],
+          },
+        },
+      },
+    })
+    renderApp('/admin', server.handler)
+    const user = userEvent.setup()
+
+    const item = within(await adminListItem('Rock Fest'))
+    const seatsInput = item.getByLabelText(/seats to add/i)
+    await user.clear(seatsInput)
+    await user.type(seatsInput, '5')
+    await user.click(item.getByRole('button', { name: /add seats/i }))
+
+    expect(
+      await item.findByText('Seats would exceed the maximum capacity.'),
+    ).toBeInTheDocument()
   })
 
   it('offers add-seats and edit from the event detail for an admin, and neither for a regular user', async () => {
