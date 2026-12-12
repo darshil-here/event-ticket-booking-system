@@ -142,6 +142,23 @@ export function HomePage() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
+      // Pre-check against the current URL snapshot: React Router pushes a
+      // history entry even for a no-change navigation, so never call
+      // setSearchParams when nothing would actually change.
+      const urlPriceChanged = (urlValue: string, draft: number | null) => {
+        if (draft === null) return urlValue.trim() !== ''
+        if (!/^-?\d+$/.test(urlValue.trim())) return true
+        return Number(urlValue) !== draft
+      }
+      const textChanged =
+        nameInput.trim() !== urlName.trim() ||
+        venueInput.trim() !== urlVenue.trim()
+      const priceChanged =
+        !pricesInvalid &&
+        (urlPriceChanged(urlMinPricePaise, minPricePaiseDraft) ||
+          urlPriceChanged(urlMaxPricePaise, maxPricePaiseDraft))
+      if (!textChanged && !priceChanged) return
+
       setSearchParams((previous) => {
         const next = new URLSearchParams(previous)
         let changed = false
@@ -182,6 +199,10 @@ export function HomePage() {
   }, [
     nameInput,
     venueInput,
+    urlName,
+    urlVenue,
+    urlMinPricePaise,
+    urlMaxPricePaise,
     minPricePaiseDraft,
     maxPricePaiseDraft,
     pricesInvalid,
