@@ -55,6 +55,7 @@ function eventFixture(overrides: Partial<EventItem> = {}): EventItem {
     pricePaise: 150000,
     capacity: 100,
     seatsAvailable: 97,
+    hasBookings: false,
     createdAt: '2026-12-01T00:00:00.000Z',
     updatedAt: '2026-12-01T00:00:00.000Z',
     ...overrides,

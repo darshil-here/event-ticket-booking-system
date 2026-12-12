@@ -8,8 +8,10 @@ import {
   type CreateEventInput,
   type EventCategory,
 } from '../api/client'
-import { useEventsPage } from '../api/useEventsPage'
+import { useEventSearch } from '../api/useEventsPage'
+import { MY_BOOKINGS_QUERY_KEY } from '../api/useMyBookings'
 import { useAuth } from '../auth/auth-context'
+import { AdminEventControls } from '../components/AdminEventControls'
 import { AppShell } from '../components/AppShell'
 import { EventMeta } from '../components/EventMeta'
 import { rupeesToPaise } from '../format'
@@ -35,11 +37,17 @@ export function AdminPage() {
   const [notice, setNotice] = useState<string | null>(null)
 
   const [listPage, setListPage] = useState(1)
+  // The admin list shows past and upcoming events newest-first through
+  // the search endpoint (admin-only includePast), not the upcoming list.
   const {
     data: listResult,
     error: listQueryError,
     isPending: listLoading,
-  } = useEventsPage(token, listPage, PAGE_SIZE)
+  } = useEventSearch(token, {
+    includePast: 'true',
+    sort: 'desc',
+    page: String(listPage),
+  })
   const listError = listQueryError
     ? listQueryError instanceof ApiError
       ? listQueryError.message
@@ -49,12 +57,21 @@ export function AdminPage() {
     ? Math.max(1, Math.ceil(listResult.total / PAGE_SIZE))
     : 1
 
+  // Deleting the last row of a page shrinks the total: fall back to the
+  // new last page instead of stranding on an out-of-range empty page.
+  // Adjusted during render (like the dashboard URL sync) so the corrected
+  // page queries before anything commits.
+  if (listResult && listPage > totalPages) {
+    setListPage(totalPages)
+  }
+
   const queryClient = useQueryClient()
   const createMutation = useMutation({
     mutationFn: (input: CreateEventInput) =>
       createEvent(token as string, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['events'] })
+      void queryClient.invalidateQueries({ queryKey: MY_BOOKINGS_QUERY_KEY })
     },
   })
 
@@ -287,7 +304,7 @@ export function AdminPage() {
         </button>
       </form>
 
-      <h2 className="mt-10 text-lg font-semibold">Upcoming events</h2>
+      <h2 className="mt-10 text-lg font-semibold">All events</h2>
 
       {listError && (
         <p
@@ -323,6 +340,7 @@ export function AdminPage() {
               <p className="mt-1 text-sm text-neutral-600">
                 Capacity: {event.capacity}
               </p>
+              <AdminEventControls event={event} showDelete />
             </li>
           ))}
         </ul>

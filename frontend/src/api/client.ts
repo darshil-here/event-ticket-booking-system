@@ -166,6 +166,7 @@ export interface EventItem {
   pricePaise: number
   capacity: number
   seatsAvailable: number
+  hasBookings: boolean
   createdAt: string
   updatedAt: string
 }
@@ -270,6 +271,49 @@ export function createEvent(
   return apiRequest<EventItem>('/api/events', {
     method: 'POST',
     body: input,
+    token,
+  })
+}
+
+/** Editable fields for a full-replacement update. Seat fields are never sent. */
+export interface UpdateEventInput {
+  eventCode: string
+  name: string
+  venue: string
+  category: EventCategory
+  startsAt: string
+  pricePaise: number
+}
+
+export function updateEvent(
+  token: string,
+  eventId: string,
+  input: UpdateEventInput,
+): Promise<EventItem> {
+  return apiRequest<EventItem>(`/api/events/${eventId}`, {
+    method: 'PUT',
+    body: input,
+    token,
+  })
+}
+
+/** Increase Capacity and SeatsAvailable by the given number of seats. */
+export function addSeats(
+  token: string,
+  eventId: string,
+  seats: number,
+): Promise<EventItem> {
+  return apiRequest<EventItem>(`/api/events/${eventId}/add-seats`, {
+    method: 'POST',
+    body: { seats },
+    token,
+  })
+}
+
+/** Delete a booking-free event. The server rejects booked events with 409. */
+export function deleteEvent(token: string, eventId: string): Promise<void> {
+  return apiRequest<void>(`/api/events/${eventId}`, {
+    method: 'DELETE',
     token,
   })
 }
