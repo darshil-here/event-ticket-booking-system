@@ -35,6 +35,7 @@ jobs:
       NODE_ENV: test
       PORT: "3000"
       CORS_ORIGINS: http://localhost:5173
+      JWT_SECRET: ci-dummy-jwt-secret-with-plenty-of-length-0123456789
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/event_test
       TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/event_test
     steps:
