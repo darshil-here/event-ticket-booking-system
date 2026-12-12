@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -205,6 +205,7 @@ async function bookingItem(name: string): Promise<HTMLElement> {
 describe('my bookings', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.useRealTimers()
     localStorage.clear()
   })
 
@@ -373,6 +374,54 @@ describe('my bookings', () => {
       'This event has already started.',
     )
     expect(item.getByText(/confirmed/i)).toBeInTheDocument()
+  })
+
+  it('keeps a cancellation rejection visible after the event starts while the page is open', async () => {
+    const startsSoon = new Date(Date.now() + 10_000).toISOString()
+    vi.useFakeTimers()
+    const booking = bookingFixture({
+      event: eventSummary({ startsAt: startsSoon }),
+    })
+    const { handler } = bookingsServer(
+      { events: [], bookings: [booking] },
+      {
+        forcedCancelResult: {
+          status: 409,
+          body: errorBody('event_already_started', 'This event has already started.'),
+        },
+      },
+    )
+    renderApp('/my-bookings', handler)
+    // Flush the auth restore and bookings fetch under fake timers.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await act(async () => {
+        vi.advanceTimersByTime(1_000)
+      })
+    }
+    const item = within(screen.getByText('Rock Fest').closest('li') as HTMLElement)
+
+    // fireEvent (not userEvent): userEvent sleeps on timers that are fake
+    // here, while synchronous clicks plus act flushes drive the mutation.
+    await act(async () => {
+      fireEvent.click(item.getByRole('button', { name: /cancel booking/i }))
+    })
+    await act(async () => {
+      fireEvent.click(item.getByRole('button', { name: /^confirm cancellation$/i }))
+    })
+    expect(item.getByRole('alert')).toHaveTextContent(
+      'This event has already started.',
+    )
+
+    // The starting check refreshes every 30s: advancing past the event
+    // start flips cancel eligibility off on the rerender, which must not
+    // unmount (and thereby swallow) the rejection just shown.
+    act(() => {
+      vi.advanceTimersByTime(31_000)
+    })
+    expect(item.getByRole('alert')).toHaveTextContent(
+      'This event has already started.',
+    )
+    expect(item.queryByRole('button', { name: /cancel booking/i })).not.toBeInTheDocument()
   })
 
   it('shows a booking made on the dashboard in My Bookings without a reload', async () => {
