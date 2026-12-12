@@ -149,13 +149,17 @@ export function createEventsRouter({
   router.put("/:id", requireAuth, requireAdmin, async (req, res, next) => {
     try {
       const id = parseEventId(req.params.id);
-      const input = parseUpdateEventBody(req.body, { now: clock.now() });
+      const now = clock.now();
+      // Validation runs before the started check in replaceEvent (as on
+      // the booking route): a payload whose own startsAt is not future
+      // is a 400, while an otherwise-valid edit to a started event is 409.
+      const input = parseUpdateEventBody(req.body, { now });
       let row;
       try {
         row = await replaceEvent(db, {
           eventId: id,
           input,
-          now: clock.now(),
+          now,
         });
       } catch (err) {
         if (isUniqueViolation(err)) {
