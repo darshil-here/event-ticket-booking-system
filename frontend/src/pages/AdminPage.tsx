@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   ApiError,
   createEvent,
@@ -56,6 +56,14 @@ export function AdminPage() {
   const totalPages = listResult
     ? Math.max(1, Math.ceil(listResult.total / PAGE_SIZE))
     : 1
+
+  // Deleting the last row of a page shrinks the total: fall back to the
+  // new last page instead of stranding on an out-of-range empty page.
+  useEffect(() => {
+    if (listResult && listPage > totalPages) {
+      setListPage(totalPages)
+    }
+  }, [listResult, listPage, totalPages])
 
   const queryClient = useQueryClient()
   const createMutation = useMutation({

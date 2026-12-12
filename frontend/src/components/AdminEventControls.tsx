@@ -307,6 +307,7 @@ function AddSeatsControl({
   const [seatsText, setSeatsText] = useState('1')
   const [notice, setNotice] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
+  const [fieldIssues, setFieldIssues] = useState<FieldIssue[]>([])
 
   const addSeatsMutation = useMutation({
     mutationFn: (seats: number) => addSeats(token as string, event.id, seats),
@@ -323,16 +324,18 @@ function AddSeatsControl({
     if (!token || seats === null || addSeatsMutation.isPending) return
     setNotice(null)
     setFormError(null)
+    setFieldIssues([])
     try {
       await addSeatsMutation.mutateAsync(seats)
     } catch (err) {
       // The control stays mounted to show the rejection (for example the
       // event just started) instead of disappearing with eligibility.
-      setFormError(
-        err instanceof ApiError
-          ? err.message
-          : 'Something went wrong. Please try again.',
-      )
+      if (err instanceof ApiError) {
+        setFormError(err.message)
+        setFieldIssues(fieldIssuesFrom(err))
+      } else {
+        setFormError('Something went wrong. Please try again.')
+      }
     }
   }
 
@@ -363,6 +366,7 @@ function AddSeatsControl({
               setSeatsText(changeEvent.target.value)
               setNotice(null)
               setFormError(null)
+              setFieldIssues([])
             }}
             className="mt-1 w-24 rounded-md border border-neutral-300 px-3 py-2 disabled:opacity-50"
           />
@@ -381,7 +385,9 @@ function AddSeatsControl({
           Enter a whole number of seats, at least 1.
         </p>
       )}
-      {formError && <ErrorAlert message={formError} className="mt-2" />}
+      {formError && (
+        <ErrorAlert message={formError} issues={fieldIssues} className="mt-2" />
+      )}
       {notice && (
         <p className="mt-2 rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
           {notice}

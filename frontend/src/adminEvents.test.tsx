@@ -373,7 +373,7 @@ describe('admin event management list', () => {
     await user.click(item.getByRole('button', { name: /^delete$/i }))
 
     expect(await screen.findByText('Event 1')).toBeInTheDocument()
-    expect(screen.getByText(/page 1 of 1/i)).toBeInTheDocument()
+    expect(await screen.findByText(/page 1 of 1/i)).toBeInTheDocument()
     expect(screen.queryByText('Event 21')).not.toBeInTheDocument()
   })
 
