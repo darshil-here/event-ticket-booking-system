@@ -1,11 +1,12 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState, type FormEvent } from 'react'
 import {
   ApiError,
   createEvent,
-  fetchEvents,
+  type CreateEventInput,
   type EventCategory,
-  type EventsPage,
 } from '../api/client'
+import { useEventsPage } from '../api/useEventsPage'
 import { useAuth } from '../auth/auth-context'
 import { AppShell } from '../components/AppShell'
 import { EventMeta } from '../components/EventMeta'
@@ -19,16 +20,6 @@ const CATEGORIES: { value: EventCategory; label: string }[] = [
   { value: 'theatre', label: 'theatre' },
   { value: 'other', label: 'other' },
 ]
-
-interface ListState {
-  forRequest: string
-  result: EventsPage
-}
-
-interface ListFailure {
-  forRequest: string
-  message: string
-}
 
 interface FieldIssue {
   field: string
@@ -63,49 +54,30 @@ export function AdminPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [submitting, setSubmitting] = useState(false)
 
   const [listPage, setListPage] = useState(1)
-  const [refreshKey, setRefreshKey] = useState(0)
-  const [listState, setListState] = useState<ListState | null>(null)
-  const [listFailure, setListFailure] = useState<ListFailure | null>(null)
-
-  const requestKey = `${listPage}:${refreshKey}`
-
-  useEffect(() => {
-    if (!token) return
-
-    let cancelled = false
-    fetchEvents(token, listPage, PAGE_SIZE)
-      .then((result) => {
-        if (cancelled) return
-        setListState({ forRequest: requestKey, result })
-        setListFailure(null)
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return
-        setListFailure({
-          forRequest: requestKey,
-          message:
-            err instanceof ApiError
-              ? err.message
-              : 'Something went wrong. Please try again.',
-        })
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [token, listPage, requestKey])
-
-  const listResult =
-    listState?.forRequest === requestKey ? listState.result : null
-  const listError =
-    listFailure?.forRequest === requestKey ? listFailure.message : null
-  const listLoading = !listResult && !listError
+  const {
+    data: listResult,
+    error: listQueryError,
+    isPending: listLoading,
+  } = useEventsPage(token, listPage, PAGE_SIZE)
+  const listError = listQueryError
+    ? listQueryError instanceof ApiError
+      ? listQueryError.message
+      : 'Something went wrong. Please try again.'
+    : null
   const totalPages = listResult
     ? Math.max(1, Math.ceil(listResult.total / PAGE_SIZE))
     : 1
+
+  const queryClient = useQueryClient()
+  const createMutation = useMutation({
+    mutationFn: (input: CreateEventInput) =>
+      createEvent(token as string, input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['events'] })
+    },
+  })
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
@@ -140,9 +112,8 @@ export function AdminPage() {
       return
     }
 
-    setSubmitting(true)
     try {
-      await createEvent(token, {
+      await createMutation.mutateAsync({
         eventCode: eventCode.trim(),
         name: name.trim(),
         venue: venue.trim(),
@@ -160,7 +131,6 @@ export function AdminPage() {
       setPriceRupees('')
       setCapacityText('')
       setListPage(1)
-      setRefreshKey((previous) => previous + 1)
     } catch (err) {
       if (
         err instanceof ApiError &&
@@ -180,8 +150,6 @@ export function AdminPage() {
           setFormError('Something went wrong. Please try again.')
         }
       }
-    } finally {
-      setSubmitting(false)
     }
   }
 
@@ -333,7 +301,7 @@ export function AdminPage() {
 
         <button
           type="submit"
-          disabled={submitting}
+          disabled={createMutation.isPending}
           className="rounded-md bg-neutral-900 px-4 py-2 text-white disabled:opacity-50"
         >
           Create event

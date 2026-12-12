@@ -1,59 +1,34 @@
-import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
-import { ApiError, fetchEvent, type EventItem } from '../api/client'
+import { ApiError, fetchEvent } from '../api/client'
 import { useAuth } from '../auth/auth-context'
 import { AppShell } from '../components/AppShell'
 import { EventMeta } from '../components/EventMeta'
 
-interface EventState {
-  forId: string
-  event: EventItem
-}
-
-interface FailureState {
-  forId: string
-  message: string
-}
-
 export function EventDetailPage() {
   const { id } = useParams<{ id: string }>()
   const { token } = useAuth()
-  const [eventState, setEventState] = useState<EventState | null>(null)
-  const [failureState, setFailureState] = useState<FailureState | null>(null)
 
-  useEffect(() => {
-    if (!token || !id) return
+  const {
+    data: event,
+    error: queryError,
+    isPending: loading,
+  } = useQuery({
+    queryKey: ['events', 'detail', id],
+    queryFn: () => fetchEvent(token as string, id as string),
+    enabled: token !== null && id !== undefined,
+  })
 
-    let cancelled = false
-    fetchEvent(token, id)
-      .then((event) => {
-        if (cancelled) return
-        setEventState({ forId: id, event })
-        setFailureState(null)
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return
-        let message: string
-        if (err instanceof ApiError && err.status === 404) {
-          message = 'This event could not be found.'
-        } else if (err instanceof ApiError) {
-          message = err.message
-        } else {
-          message = 'Something went wrong. Please try again.'
-        }
-        setFailureState({ forId: id, message })
-      })
-
-    return () => {
-      cancelled = true
+  let error: string | null = null
+  if (queryError) {
+    if (queryError instanceof ApiError && queryError.status === 404) {
+      error = 'This event could not be found.'
+    } else if (queryError instanceof ApiError) {
+      error = queryError.message
+    } else {
+      error = 'Something went wrong. Please try again.'
     }
-  }, [token, id])
-
-  const event =
-    eventState && eventState.forId === id ? eventState.event : null
-  const error =
-    failureState && failureState.forId === id ? failureState.message : null
-  const loading = !event && !error
+  }
 
   return (
     <AppShell>
