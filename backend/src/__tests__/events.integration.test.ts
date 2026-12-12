@@ -137,4 +137,280 @@ describe("POST /api/events", () => {
       Date.parse("2026-12-20T18:30:00.000Z"),
     );
   });
+
+  async function countEvents(): Promise<number> {
+    const stored = await pool.query("SELECT COUNT(*)::int AS c FROM events");
+    return stored.rows[0].c as number;
+  }
+
+  function fieldNames(body: unknown): string[] {
+    const details = (body as { error: { details?: { field: string }[] } }).error
+      .details;
+    return (details ?? []).map((detail) => detail.field);
+  }
+
+  it("rejects unauthenticated creation with 401 and creates no event", async () => {
+    const res = await request(app).post("/api/events").send(createEventPayload());
+
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({
+      error: { code: "unauthorized", message: expect.any(String) },
+    });
+    expect(await countEvents()).toBe(0);
+  });
+
+  it("rejects a regular user with 403 and creates no event", async () => {
+    const user = await insertTestUser(pool, "ada@example.com", "user");
+
+    const res = await request(app)
+      .post("/api/events")
+      .set("Authorization", `Bearer ${user.token}`)
+      .send(createEventPayload());
+
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({
+      error: { code: "forbidden", message: expect.any(String) },
+    });
+    expect(await countEvents()).toBe(0);
+  });
+
+  it("rejects unknown fields with 400 and creates no event", async () => {
+    const admin = await insertTestUser(pool, "root@example.com", "admin");
+
+    for (const extra of [
+      { seatsAvailable: 5 },
+      { id: "11111111-1111-1111-1111-111111111111" },
+      { createdAt: "2026-12-12T00:00:00.000Z" },
+      { role: "admin" },
+    ]) {
+      const key = Object.keys(extra)[0] as string;
+      const res = await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${admin.token}`)
+        .send(createEventPayload(extra));
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("validation_error");
+      expect(fieldNames(res.body)).toContain(key);
+    }
+    expect(await countEvents()).toBe(0);
+  });
+
+  it("rejects a missing-fields body with a per-field 400 naming every field", async () => {
+    const admin = await insertTestUser(pool, "root@example.com", "admin");
+
+    const res = await request(app)
+      .post("/api/events")
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send({});
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("validation_error");
+    expect(fieldNames(res.body)).toEqual(
+      expect.arrayContaining([
+        "code",
+        "name",
+        "venue",
+        "category",
+        "startsAt",
+        "pricePaise",
+        "capacity",
+      ]),
+    );
+    expect(await countEvents()).toBe(0);
+  });
+
+  it("rejects a non-object body with 400", async () => {
+    const admin = await insertTestUser(pool, "root@example.com", "admin");
+
+    const res = await request(app)
+      .post("/api/events")
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send([{ code: "rock-fest-2026" }]);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("validation_error");
+    expect(await countEvents()).toBe(0);
+  });
+
+  it("requires trimmed non-empty name and venue within length limits", async () => {
+    const admin = await insertTestUser(pool, "root@example.com", "admin");
+    const post = (overrides: Record<string, unknown>) =>
+      request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${admin.token}`)
+        .send(createEventPayload(overrides));
+
+    for (const [field, value] of [
+      ["name", "   "],
+      ["name", "n".repeat(201)],
+      ["name", 42],
+      ["venue", ""],
+      ["venue", "v".repeat(201)],
+      ["venue", null],
+    ] as const) {
+      const res = await post({ [field]: value });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("validation_error");
+      expect(fieldNames(res.body)).toContain(field);
+    }
+
+    const ok = await post({
+      code: "boundary-fest",
+      name: "n".repeat(200),
+      venue: "v".repeat(200),
+    });
+    expect(ok.status).toBe(201);
+    expect(await countEvents()).toBe(1);
+  });
+
+  it("validates category against the enum", async () => {
+    const admin = await insertTestUser(pool, "root@example.com", "admin");
+
+    for (const category of ["party", "Concert", "", 7, null]) {
+      const res = await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${admin.token}`)
+        .send(createEventPayload({ category }));
+      expect(res.status).toBe(400);
+      expect(fieldNames(res.body)).toContain("category");
+    }
+    expect(await countEvents()).toBe(0);
+  });
+
+  it("requires a valid future startsAt per the injected clock", async () => {
+    const admin = await insertTestUser(pool, "root@example.com", "admin");
+    const post = (startsAt: unknown, code = "rock-fest-2026") =>
+      request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${admin.token}`)
+        .send(createEventPayload({ startsAt, code }));
+
+    // Before now, exactly now, and unparseable values are all rejected.
+    for (const startsAt of [
+      "2026-12-12T11:59:59.999Z",
+      "2026-12-12T12:00:00.000Z",
+      "not-a-date",
+      "",
+      123456,
+      null,
+    ]) {
+      const res = await post(startsAt);
+      expect(res.status).toBe(400);
+      expect(fieldNames(res.body)).toContain("startsAt");
+    }
+    expect(await countEvents()).toBe(0);
+
+    // One millisecond after now is in the future.
+    const justFuture = await post("2026-12-12T12:00:00.001Z");
+    expect(justFuture.status).toBe(201);
+  });
+
+  it("requires integer non-negative pricePaise and capacity", async () => {
+    const admin = await insertTestUser(pool, "root@example.com", "admin");
+
+    for (const [field, value] of [
+      ["pricePaise", -1],
+      ["pricePaise", 10.5],
+      ["pricePaise", "100"],
+      ["pricePaise", true],
+      ["pricePaise", null],
+      ["pricePaise", 2147483648],
+      ["capacity", -1],
+      ["capacity", 2.5],
+      ["capacity", "10"],
+      ["capacity", false],
+      ["capacity", 2147483648],
+    ] as const) {
+      const res = await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${admin.token}`)
+        .send(createEventPayload({ [field]: value }));
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("validation_error");
+      expect(fieldNames(res.body)).toContain(field);
+    }
+    expect(await countEvents()).toBe(0);
+
+    // Zero price and zero capacity are valid; every seat starts available.
+    const free = await request(app)
+      .post("/api/events")
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send(
+        createEventPayload({ code: "free-talk", pricePaise: 0, capacity: 0 }),
+      );
+    expect(free.status).toBe(201);
+    expect(free.body.pricePaise).toBe(0);
+    expect(free.body.capacity).toBe(0);
+    expect(free.body.seatsAvailable).toBe(0);
+  });
+
+  it("requires a well-formed EventCode", async () => {
+    const admin = await insertTestUser(pool, "root@example.com", "admin");
+
+    for (const code of [
+      "",
+      "   ",
+      "rock fest!",
+      "rock/fest",
+      "-rock",
+      "r".repeat(65),
+      42,
+      null,
+    ]) {
+      const res = await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${admin.token}`)
+        .send(createEventPayload({ code }));
+      expect(res.status).toBe(400);
+      expect(fieldNames(res.body)).toContain("code");
+    }
+    expect(await countEvents()).toBe(0);
+
+    for (const code of ["a", "rock_fest-2", "r".repeat(64)]) {
+      const res = await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${admin.token}`)
+        .send(createEventPayload({ code }));
+      expect(res.status).toBe(201);
+    }
+    expect(await countEvents()).toBe(3);
+  });
+
+  it("rejects a duplicate normalised EventCode with 409 and creates no second event", async () => {
+    const admin = await insertTestUser(pool, "root@example.com", "admin");
+    const post = (code: string) =>
+      request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${admin.token}`)
+        .send(createEventPayload({ code }));
+
+    await post("rock-fest-2026").expect(201);
+
+    const duplicate = await post("rock-fest-2026");
+    expect(duplicate.status).toBe(409);
+    expect(duplicate.body).toEqual({
+      error: { code: "event_code_already_exists", message: expect.any(String) },
+    });
+
+    // Case and surrounding-whitespace variants normalise to the same code.
+    const variant = await post("  ROCK-FEST-2026 ");
+    expect(variant.status).toBe(409);
+    expect(variant.body.error.code).toBe("event_code_already_exists");
+
+    expect(await countEvents()).toBe(1);
+  });
+
+  it("lets the database uniqueness backstop decide concurrent duplicates", async () => {
+    const admin = await insertTestUser(pool, "root@example.com", "admin");
+    const post = () =>
+      request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${admin.token}`)
+        .send(createEventPayload());
+
+    const [a, b] = await Promise.all([post(), post()]);
+    expect([a.status, b.status].sort()).toEqual([201, 409]);
+    expect(await countEvents()).toBe(1);
+  });
 });
