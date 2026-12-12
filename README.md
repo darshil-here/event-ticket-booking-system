@@ -73,7 +73,7 @@ Copy `frontend/.env.example` to `frontend/.env` as needed:
 
 | Variable | Purpose |
 | --- | --- |
-| `VITE_API_BASE_URL` | Backend base URL for API calls. Defaults to `http://localhost:3000`. |
+| `VITE_API_URL` | Backend base URL for API calls. Defaults to `http://localhost:3000`. |
 
 ## Local development
 
