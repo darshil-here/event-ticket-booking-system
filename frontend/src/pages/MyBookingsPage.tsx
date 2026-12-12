@@ -38,7 +38,10 @@ function CancelBookingControl({ booking, now }: { booking: Booking; now: number 
 
   const eligible =
     booking.status === 'confirmed' && Date.parse(booking.event.startsAt) > now
-  if (!eligible) return null
+  // A rejection already shown stays mounted even when eligibility flips
+  // off (the event starts while the page is open): unmounting with the
+  // cancel action would swallow the server's message.
+  if (!eligible && !formError) return null
 
   const handleConfirm = async () => {
     if (!token || cancelMutation.isPending) return
@@ -58,7 +61,7 @@ function CancelBookingControl({ booking, now }: { booking: Booking; now: number 
 
   return (
     <div className="mt-3">
-      {!confirming && (
+      {eligible && !confirming && (
         <button
           type="button"
           onClick={() => {
@@ -70,7 +73,7 @@ function CancelBookingControl({ booking, now }: { booking: Booking; now: number 
           Cancel booking
         </button>
       )}
-      {confirming && (
+      {eligible && confirming && (
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-sm text-neutral-700">
             Cancel this booking? Its seats will be released.
