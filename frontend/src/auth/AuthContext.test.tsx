@@ -27,7 +27,7 @@ function Probe() {
       <button
         type="button"
         onClick={() => {
-          void apiRequest('/api/auth/me', { token, authenticated: true }).catch(
+          void apiRequest('/api/auth/me', { token }).catch(
             () => undefined,
           )
         }}

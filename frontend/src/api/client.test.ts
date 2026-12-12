@@ -62,7 +62,7 @@ describe('api client', () => {
     expect(handler).not.toHaveBeenCalled()
   })
 
-  it('a 401 from an authenticated call triggers the handler exactly once', async () => {
+  it('a 401 from a token-bearing call triggers the handler exactly once, without an opt-in flag', async () => {
     const handler = vi.fn()
     setUnauthorizedHandler(handler)
     mockApiFetch(() => ({
@@ -71,7 +71,7 @@ describe('api client', () => {
     }))
 
     await expect(
-      apiRequest('/api/auth/me', { token: 'expired-token', authenticated: true }),
+      apiRequest('/api/auth/me', { token: 'expired-token' }),
     ).rejects.toMatchObject({ status: 401, code: 'unauthorized' })
     expect(handler).toHaveBeenCalledTimes(1)
   })
@@ -79,10 +79,7 @@ describe('api client', () => {
   it('attaches the bearer token and parses successful JSON', async () => {
     const fetchMock = mockApiFetch(() => ({ status: 200, body: regularUser }))
 
-    const result = await apiRequest('/api/auth/me', {
-      token: 'token-123',
-      authenticated: true,
-    })
+    const result = await apiRequest('/api/auth/me', { token: 'token-123' })
 
     expect(result).toEqual(regularUser)
     const init = fetchMock.mock.calls[0]?.[1] as RequestInit

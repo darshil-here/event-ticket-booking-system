@@ -116,10 +116,23 @@ describe('protected app shell routing', () => {
 
     await user.type(screen.getByLabelText(/email/i), 'ada@example.com')
     await user.type(screen.getByLabelText(/password/i), 'password-123')
-    await user.click(screen.getByRole('button', { name: /create account/i }))
+    await user.click(screen.getByRole('button', { name: /^register$/i }))
 
     expect(await screen.findByText('ada@example.com')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /sign in/i })).not.toBeInTheDocument()
+  })
+
+  it('explains an expired session on the login page', async () => {
+    localStorage.setItem('accessToken', 'expired-token')
+    renderApp('/', () => ({
+      status: 401,
+      body: errorBody('unauthorized', 'Invalid or expired access token.'),
+    }))
+
+    expect(
+      await screen.findByRole('heading', { name: /sign in/i }),
+    ).toBeInTheDocument()
+    expect(await screen.findByText(/session has expired/i)).toBeInTheDocument()
   })
 
   it('logging out returns to the login page', async () => {
