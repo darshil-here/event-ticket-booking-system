@@ -86,21 +86,9 @@ export async function bookEventSeats(
   input: BookEventSeatsInput,
 ): Promise<{ booking: Booking; event: Event }> {
   return db.transaction(async (tx) => {
-    const [updated] = await tx
-      .update(events)
-      .set({
-        seatsAvailable: sql`${events.seatsAvailable} - ${input.tickets}`,
-      })
-      .where(
-        and(
-          eq(events.id, input.eventId),
-          gte(events.seatsAvailable, input.tickets),
-          gt(events.startsAt, input.now),
-        ),
-      )
-      .returning();
-
-    if (!updated) {
+    // Classify a booking that cannot apply: unknown event, already
+    // started, or (otherwise) insufficient seats. Always throws.
+    const fail = async (): Promise<never> => {
       const [existing] = await tx
         .select()
         .from(events)
@@ -116,11 +104,31 @@ export async function bookEventSeats(
           "This event has already started.",
         );
       }
-      throw new ApiError(
-        409,
-        "insufficient_seats",
-        "Not enough seats available.",
-      );
+      throw new ApiError(409, "insufficient_seats", "Not enough seats available.");
+    };
+
+    // A count beyond the seats column range can never be covered; classify
+    // it without overflowing the integer parameter.
+    if (input.tickets > INT4_MAX) {
+      await fail();
+    }
+
+    const [updated] = await tx
+      .update(events)
+      .set({
+        seatsAvailable: sql`${events.seatsAvailable} - ${input.tickets}`,
+      })
+      .where(
+        and(
+          eq(events.id, input.eventId),
+          gte(events.seatsAvailable, input.tickets),
+          gt(events.startsAt, input.now),
+        ),
+      )
+      .returning();
+
+    if (!updated) {
+      await fail();
     }
 
     const event = updated as Event;

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   ApiError,
   bookEvent,
@@ -45,9 +45,14 @@ export function BookingControl({ event }: { event: EventItem }) {
     },
   })
 
-  // Captured once on mount: the client-side started check is a UI hint and
-  // the server remains authoritative when an event starts mid-session.
-  const [now] = useState(() => Date.now())
+  // Refreshed periodically so the client-side started check catches an
+  // event starting while the page stays open; the server remains
+  // authoritative in between.
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const intervalId = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(intervalId)
+  }, [])
   const started = Date.parse(event.startsAt) <= now
   const soldOut = event.seatsAvailable === 0
   const closed = started || soldOut

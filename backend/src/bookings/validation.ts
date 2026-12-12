@@ -2,7 +2,6 @@ import { ApiError } from "../errors.js";
 import type { FieldIssue } from "../events/validation.js";
 
 const BOOKING_FIELDS: ReadonlySet<string> = new Set(["tickets"]);
-const INT4_MAX = 2147483647;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -38,10 +37,10 @@ export function parseBookEventBody(body: unknown): BookEventInput {
       field: "tickets",
       message: "Tickets must be a whole number.",
     });
-  } else if (body.tickets < 1 || body.tickets > INT4_MAX) {
+  } else if (body.tickets < 1) {
     issues.push({
       field: "tickets",
-      message: `Tickets must be between 1 and ${INT4_MAX}.`,
+      message: "Tickets must be at least 1.",
     });
   } else {
     tickets = body.tickets;

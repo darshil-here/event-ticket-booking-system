@@ -176,17 +176,23 @@ describe('booking flow', () => {
   })
 
   it('disables the booking control when the event starts while the page is open', async () => {
-    const startsAt = new Date(Date.now() + 10_000).toISOString()
+    const startsAt = new Date(Date.now() + 120_000).toISOString()
     vi.useFakeTimers()
     const events = [eventFixture({ startsAt })]
     const { handler } = bookingServer(events)
     renderApp(`/events/${events[0]?.id}`, handler)
-    await act(async () => {})
+    // Flush the auth restore and detail fetch: fake-timer advances let any
+    // timer-scheduled work run alongside the microtask-driven queries.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await act(async () => {
+        vi.advanceTimersByTime(1_000)
+      })
+    }
 
     expect(screen.getByLabelText(/tickets/i)).not.toBeDisabled()
 
     act(() => {
-      vi.advanceTimersByTime(31_000)
+      vi.advanceTimersByTime(125_000)
     })
     expect(screen.getByLabelText(/tickets/i)).toBeDisabled()
     expect(screen.getByText(/already started/i)).toBeInTheDocument()
