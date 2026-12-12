@@ -13,6 +13,7 @@ import {
 import { createAuthRouter } from "./auth/routes.js";
 import { systemClock, type Clock } from "./clock.js";
 import * as schema from "./db/schema.js";
+import { createEventsRouter } from "./events/routes.js";
 import type { AppConfig } from "./config.js";
 import { errorHandler, notFoundHandler } from "./errors.js";
 import { createHealthHandler } from "./health.js";
@@ -78,6 +79,11 @@ export function createApp({
       rateLimiter: new AuthRateLimiter(rateLimits, clock),
       requireAuth,
     }),
+  );
+
+  app.use(
+    "/api/events",
+    createEventsRouter({ db, clock, requireAuth }),
   );
 
   app.use(notFoundHandler);

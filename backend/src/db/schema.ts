@@ -1,5 +1,14 @@
 import { sql } from "drizzle-orm";
-import { check, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  check,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 export const userRoleEnum = pgEnum("user_role", ["user", "admin"]);
 
@@ -31,3 +40,56 @@ export const users = pgTable(
 );
 
 export type User = typeof users.$inferSelect;
+
+export const eventCategoryEnum = pgEnum("event_category", [
+  "concert",
+  "conference",
+  "sports",
+  "theatre",
+  "other",
+]);
+
+export type EventCategory = (typeof eventCategoryEnum.enumValues)[number];
+
+/**
+ * Scheduled occurrences Users can book seats for. The EventCode is stored
+ * normalised (trimmed, lowercased) by the application and enforced by a
+ * check constraint; the unique constraint makes concurrent duplicate
+ * creations safe. SeatsAvailable starts at Capacity and is later moved
+ * only inside booking transactions (see ADR 0004).
+ */
+export const events = pgTable(
+  "events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    code: text("event_code").notNull().unique(),
+    name: text("name").notNull(),
+    venue: text("venue").notNull(),
+    category: eventCategoryEnum("category").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    pricePaise: integer("price_paise").notNull(),
+    capacity: integer("capacity").notNull(),
+    seatsAvailable: integer("seats_available").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check(
+      "events_code_normalised",
+      sql`${table.code} = lower(btrim(${table.code}))`,
+    ),
+    check("events_capacity_non_negative", sql`${table.capacity} >= 0`),
+    check("events_price_non_negative", sql`${table.pricePaise} >= 0`),
+    check(
+      "events_seats_available_in_range",
+      sql`${table.seatsAvailable} >= 0 AND ${table.seatsAvailable} <= ${table.capacity}`,
+    ),
+    index("events_starts_at_idx").on(table.startsAt),
+  ],
+);
+
+export type Event = typeof events.$inferSelect;
