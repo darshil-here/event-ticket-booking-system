@@ -211,6 +211,22 @@ export function parseCreateEventBody(
   };
 }
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Validate a route :id as a UUID before it reaches Postgres, so malformed
+ * ids are a clean 400 instead of a database 22P02 surfacing as a 500.
+ */
+export function parseEventId(value: unknown): string {
+  if (typeof value !== "string" || !UUID_PATTERN.test(value)) {
+    throw validationError([
+      { field: "id", message: "Event id must be a valid UUID." },
+    ]);
+  }
+  return value;
+}
+
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;

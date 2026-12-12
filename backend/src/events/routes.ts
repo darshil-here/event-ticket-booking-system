@@ -4,11 +4,16 @@ import { isUniqueViolation, type Db } from "../auth/users.js";
 import type { Clock } from "../clock.js";
 import { ApiError } from "../errors.js";
 import {
+  findEventById,
   insertEvent,
   listUpcomingEvents,
   toEventRepresentation,
 } from "./events.js";
-import { parseCreateEventBody, parsePagination } from "./validation.js";
+import {
+  parseCreateEventBody,
+  parseEventId,
+  parsePagination,
+} from "./validation.js";
 
 export interface EventsRouterDeps {
   db: Db;
@@ -39,6 +44,19 @@ export function createEventsRouter({
         limit,
         total,
       });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get("/:id", requireAuth, async (req, res, next) => {
+    try {
+      const id = parseEventId(req.params.id);
+      const row = await findEventById(db, id);
+      if (!row) {
+        throw new ApiError(404, "not_found", "Event not found.");
+      }
+      res.status(200).json(toEventRepresentation(row));
     } catch (err) {
       next(err);
     }

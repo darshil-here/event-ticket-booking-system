@@ -1,4 +1,4 @@
-import { asc, gt, sql } from "drizzle-orm";
+import { asc, eq, gt, sql } from "drizzle-orm";
 import { events, type Event, type EventCategory } from "../db/schema.js";
 import type { Db } from "../auth/users.js";
 import type { CreateEventInput } from "./validation.js";
@@ -61,6 +61,15 @@ export async function listUpcomingEvents(
     .limit(options.limit)
     .offset((options.page - 1) * options.limit);
   return { events: rows as Event[], total: countRow?.total ?? 0 };
+}
+
+/** Find any event by id, including already-started ones. */
+export async function findEventById(
+  db: Db,
+  id: string,
+): Promise<Event | undefined> {
+  const [row] = await db.select().from(events).where(eq(events.id, id)).limit(1);
+  return row;
 }
 
 /** Create an event with every seat initially available. */
