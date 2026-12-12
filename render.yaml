@@ -1,0 +1,29 @@
+# Render blueprint for the backend service (see the Deployment section of
+# README.md). Secrets use sync: false so no values live in the repo; Render
+# prompts for them when the blueprint is applied. ADMIN_* must never be
+# added here: the admin seed is a one-off operator run from a trusted
+# machine, never part of the runtime environment.
+services:
+  - type: web
+    name: event-ticket-booking-system
+    runtime: node
+    plan: free
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter backend build
+    startCommand: pnpm --filter backend start
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      # Neon prod branch, pooled endpoint (runtime) and direct endpoint
+      # (migrations on boot). PORT is injected by Render automatically.
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_DATABASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        value: https://event-ticket-booking-system-ochre.vercel.app,http://localhost:5173
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_EXPIRES_IN
+        value: 24h

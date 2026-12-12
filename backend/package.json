@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc -b tsconfig.build.json",
-    "start": "node dist/server.js",
+    "start": "drizzle-kit migrate && node dist/server.js",
     "lint": "eslint .",
     "typecheck": "tsc -b",
     "test": "vitest run",
