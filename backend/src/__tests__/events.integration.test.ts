@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import jwt from "jsonwebtoken";
 import request from "supertest";
@@ -169,6 +170,32 @@ describe("POST /api/events", () => {
     });
     expect(new Date(stored.rows[0].starts_at).getTime()).toBe(
       Date.parse("2026-12-20T18:30:00.000Z"),
+    );
+  });
+
+  it("bumps updatedAt when the event row is updated", async () => {
+    const admin = await insertTestUser(pool, "root@example.com", "admin");
+
+    const created = await request(app)
+      .post("/api/events")
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send(createEventPayload())
+      .expect(201);
+
+    const db = drizzle(pool, { schema });
+    await db
+      .update(events)
+      .set({ name: "Renamed Fest" })
+      .where(eq(events.id, created.body.id as string));
+
+    const res = await request(app)
+      .get(`/api/events/${created.body.id as string}`)
+      .set("Authorization", `Bearer ${admin.token}`)
+      .expect(200);
+    expect(res.body.name).toBe("Renamed Fest");
+    expect(res.body.createdAt).toBe(created.body.createdAt);
+    expect(Date.parse(res.body.updatedAt as string)).toBeGreaterThan(
+      Date.parse(created.body.updatedAt as string),
     );
   });
 
