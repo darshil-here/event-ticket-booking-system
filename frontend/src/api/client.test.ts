@@ -208,3 +208,24 @@ describe('events api client', () => {
     ).toBe('name=rock&name=jazz&limit=20')
   })
 })
+
+describe('api base URL configuration', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+    vi.resetModules()
+  })
+
+  it('requests go to VITE_API_URL with any trailing slash trimmed', async () => {
+    vi.stubEnv('VITE_API_URL', 'https://api.example.com/')
+    vi.resetModules()
+    const configured = await import('./client')
+    const fetchMock = mockApiFetch(() => ({ status: 200, body: regularUser }))
+
+    await configured.apiRequest('/api/auth/me', { token: 'token-123' })
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      'https://api.example.com/api/auth/me',
+    )
+  })
+})
