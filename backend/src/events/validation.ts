@@ -24,6 +24,16 @@ const EVENT_FIELDS: ReadonlySet<string> = new Set([
   "capacity",
 ]);
 
+/** Editable fields for a full-replacement update: seat fields are never accepted here. */
+const UPDATE_EVENT_FIELDS: ReadonlySet<string> = new Set([
+  "eventCode",
+  "name",
+  "venue",
+  "category",
+  "startsAt",
+  "pricePaise",
+]);
+
 const NAME_MAX_LENGTH = 200;
 const VENUE_MAX_LENGTH = 200;
 const EVENT_CODE_MAX_LENGTH = 64;
@@ -99,18 +109,34 @@ export interface CreateEventInput {
   capacity: number;
 }
 
+export interface UpdateEventInput {
+  eventCode: string;
+  name: string;
+  venue: string;
+  category: EventCategory;
+  startsAt: Date;
+  pricePaise: number;
+}
+
 export interface ParseCreateEventBodyOptions {
   /** Current instant from the injected clock; startsAt must be after it. */
   now: Date;
 }
 
+interface ParseEventBodyOptions extends ParseCreateEventBodyOptions {
+  allowedFields: ReadonlySet<string>;
+  requireCapacity: boolean;
+}
+
 /**
- * Strictly parse an event-creation payload: exactly the event fields,
- * strings trimmed or normalised, every problem collected under one 400.
+ * Strictly parse an event payload: exactly the allowed fields, strings
+ * trimmed or normalised, every problem collected under one 400. Creation
+ * additionally requires `capacity`; full-replacement update rejects
+ * every seat field, so seats only ever change through add-seats.
  */
-export function parseCreateEventBody(
+function parseEventBody(
   body: unknown,
-  { now }: ParseCreateEventBodyOptions,
+  { now, allowedFields, requireCapacity }: ParseEventBodyOptions,
 ): CreateEventInput {
   if (!isRecord(body)) {
     throw validationError([
@@ -121,7 +147,7 @@ export function parseCreateEventBody(
   const issues: FieldIssue[] = [];
 
   for (const key of Object.keys(body)) {
-    if (!EVENT_FIELDS.has(key)) {
+    if (!allowedFields.has(key)) {
       issues.push({ field: key, message: "Unknown field." });
     }
   }
@@ -229,18 +255,20 @@ export function parseCreateEventBody(
   }
 
   let capacity: number | undefined;
-  if (typeof body.capacity !== "number" || !Number.isInteger(body.capacity)) {
-    issues.push({
-      field: "capacity",
-      message: "Capacity must be a whole number.",
-    });
-  } else if (body.capacity < 0 || body.capacity > INT4_MAX) {
-    issues.push({
-      field: "capacity",
-      message: `Capacity must be between 0 and ${INT4_MAX}.`,
-    });
-  } else {
-    capacity = body.capacity;
+  if (requireCapacity) {
+    if (typeof body.capacity !== "number" || !Number.isInteger(body.capacity)) {
+      issues.push({
+        field: "capacity",
+        message: "Capacity must be a whole number.",
+      });
+    } else if (body.capacity < 0 || body.capacity > INT4_MAX) {
+      issues.push({
+        field: "capacity",
+        message: `Capacity must be between 0 and ${INT4_MAX}.`,
+      });
+    } else {
+      capacity = body.capacity;
+    }
   }
 
   if (issues.length > 0) {
@@ -256,6 +284,96 @@ export function parseCreateEventBody(
     pricePaise: pricePaise as number,
     capacity: capacity as number,
   };
+}
+
+/** Strictly parse an event-creation payload, capacity required. */
+export function parseCreateEventBody(
+  body: unknown,
+  { now }: ParseCreateEventBodyOptions,
+): CreateEventInput {
+  return parseEventBody(body, {
+    now,
+    allowedFields: EVENT_FIELDS,
+    requireCapacity: true,
+  });
+}
+
+/**
+ * Strictly parse a full-replacement update payload: the editable fields
+ * with the same validation as creation. Seat fields (`capacity`,
+ * `seatsAvailable`) and any other unknown field are rejected.
+ */
+export function parseUpdateEventBody(
+  body: unknown,
+  { now }: ParseCreateEventBodyOptions,
+): UpdateEventInput {
+  const parsed = parseEventBody(body, {
+    now,
+    allowedFields: UPDATE_EVENT_FIELDS,
+    requireCapacity: false,
+  });
+  return {
+    eventCode: parsed.eventCode,
+    name: parsed.name,
+    venue: parsed.venue,
+    category: parsed.category,
+    startsAt: parsed.startsAt,
+    pricePaise: parsed.pricePaise,
+  };
+}
+
+const ADD_SEATS_FIELDS: ReadonlySet<string> = new Set(["seats"]);
+
+export interface AddSeatsInput {
+  seats: number;
+}
+
+/**
+ * Strictly parse an add-seats payload: exactly `{ seats }`, a JSON
+ * integer of at least 1 within the seats column range. Strings,
+ * booleans, fractions, zero, negatives, missing values, and unknown
+ * fields are all one 400 with per-field details.
+ */
+export function parseAddSeatsBody(body: unknown): AddSeatsInput {
+  if (!isRecord(body)) {
+    throw validationError([
+      { field: "body", message: "Request body must be a JSON object." },
+    ]);
+  }
+
+  const issues: FieldIssue[] = [];
+
+  for (const key of Object.keys(body)) {
+    if (!ADD_SEATS_FIELDS.has(key)) {
+      issues.push({ field: key, message: "Unknown field." });
+    }
+  }
+
+  let seats: number | undefined;
+  if (typeof body.seats !== "number" || !Number.isInteger(body.seats)) {
+    issues.push({
+      field: "seats",
+      message: "Seats must be a whole number.",
+    });
+  } else if (body.seats < 1) {
+    issues.push({
+      field: "seats",
+      message: "Seats must be at least 1.",
+    });
+  } else if (body.seats > INT4_MAX) {
+    issues.push({
+      field: "seats",
+      message: `Seats must be at most ${INT4_MAX}.`,
+    });
+  } else {
+    seats = body.seats;
+  }
+
+  if (issues.length > 0) {
+    throw validationError(issues);
+  }
+
+  return { seats: seats as number };
 }
 
 const UUID_PATTERN =

@@ -45,6 +45,16 @@ export async function insertUser(
   return row as User;
 }
 
+/** PostgreSQL foreign-key violation, as raised directly or wrapped by Drizzle. */
+export function isForeignKeyViolation(err: unknown): boolean {
+  let current: unknown = err;
+  for (let depth = 0; current && depth < 4; depth++) {
+    if ((current as { code?: unknown }).code === "23503") return true;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
+}
+
 /** PostgreSQL unique-violation, as raised directly or wrapped by Drizzle. */
 export function isUniqueViolation(err: unknown): boolean {
   let current: unknown = err;

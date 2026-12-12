@@ -1315,7 +1315,7 @@ describe("PUT /api/events/:id", () => {
     };
   }
 
-  function putAs(token: string, id: string, body: unknown) {
+  function putAs(token: string, id: string, body: object) {
     return request(app)
       .put(`/api/events/${id}`)
       .set("Authorization", `Bearer ${token}`)
@@ -1619,7 +1619,7 @@ describe("POST /api/events/:id/add-seats", () => {
     await pool.end();
   });
 
-  function addSeatsAs(token: string, id: string, body: unknown) {
+  function addSeatsAs(token: string, id: string, body: object) {
     return request(app)
       .post(`/api/events/${id}/add-seats`)
       .set("Authorization", `Bearer ${token}`)
