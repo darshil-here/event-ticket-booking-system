@@ -42,6 +42,38 @@ invalid, and error messages never print secret values.
 | `NODE_ENV` | `development`, `test`, or `production`. |
 | `PORT` | Port the backend listens on (for example `3000`). |
 | `CORS_ORIGINS` | Comma-separated exact frontend origins, e.g. `http://localhost:5173`. Credentials are disabled; bearer tokens are used. |
+| `JWT_SECRET` | HS256 signing secret, at least 32 characters. Rotating it invalidates every outstanding token. |
+| `JWT_EXPIRES_IN` | Optional single-unit token lifetime (`s`, `m`, `h`, or `d`), e.g. `24h`. Defaults to `24h`. |
+
+## Authentication and the admin seed
+
+`POST /api/auth/register` always creates a regular **User** and returns an
+access token (auto-login); `POST /api/auth/login` returns the same generic
+`401` for every bad credential combination; `GET /api/auth/me` returns the
+current user. Passwords are bcrypt-hashed, tokens are HS256 JWTs, and
+authorisation always reads the role from the database. Auth endpoints are
+rate limited per IP (login: 10 failed attempts per 15 minutes; registration:
+25 per hour) with `429` + `Retry-After` on breach.
+
+Admins exist only through the operator-run seed script — there is no public
+path that creates one:
+
+```sh
+# ADMIN_EMAIL / ADMIN_PASSWORD in backend/.env (never runtime backend config)
+pnpm --filter backend db:seed
+```
+
+The seed normalises and validates like registration, creates the admin when
+absent, leaves an existing admin's password untouched on re-runs, and fails
+without promoting anyone when the email belongs to a regular user.
+
+## Frontend configuration
+
+Copy `frontend/.env.example` to `frontend/.env` as needed:
+
+| Variable | Purpose |
+| --- | --- |
+| `VITE_API_BASE_URL` | Backend base URL for API calls. Defaults to `http://localhost:3000`. |
 
 ## Local development
 
@@ -63,10 +95,13 @@ is unreachable.
 Backend tests are HTTP integration tests against a **real** PostgreSQL
 database (the Neon test branch locally, the CI service container in CI) —
 the database is never mocked. Test setup applies migrations first, so the
-suite passes against an empty database.
+suite passes against an empty database. Frontend tests are Vitest +
+React Testing Library component tests (jsdom) covering the API client,
+session restore, and route guards.
 
 ```sh
 pnpm --filter backend test   # needs TEST_DATABASE_URL (backend/.env locally)
+pnpm --filter frontend test
 ```
 
 ## All checks

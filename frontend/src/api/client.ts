@@ -1,0 +1,129 @@
+export type UserRole = 'user' | 'admin'
+
+export interface User {
+  id: string
+  email: string
+  role: UserRole
+  createdAt: string
+}
+
+export interface AuthResponse {
+  accessToken: string
+  user: User
+}
+
+/** Typed error mirroring the backend envelope: HTTP status, machine-readable code, and per-field details. */
+export class ApiError extends Error {
+  readonly status: number
+  readonly code: string
+  readonly details?: unknown
+
+  constructor(status: number, code: string, message: string, details?: unknown) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.code = code
+    this.details = details
+  }
+}
+
+const API_BASE_URL = (
+  (import.meta.env.VITE_API_BASE_URL as string | undefined) ??
+  'http://localhost:3000'
+).replace(/\/+$/, '')
+
+let unauthorizedHandler: (() => void) | null = null
+
+/**
+ * Register the session-clearing callback for 401s from authenticated calls.
+ * Login and registration never invoke it: their 401s are form errors.
+ */
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler
+}
+
+export interface ApiRequestOptions {
+  method?: string
+  body?: unknown
+  token?: string | null
+  /**
+   * Public calls (login, registration) pass true: their 401 is a form error
+   * and must never clear a session. Any other token-bearing call that
+   * returns 401 clears the session via the unauthorized handler.
+   */
+  public?: boolean
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
+  let code = 'request_failed'
+  let message = `Request failed (${response.status}).`
+  let details: unknown
+  try {
+    const data = (await response.json()) as {
+      error?: { code?: unknown; message?: unknown; details?: unknown }
+    }
+    if (data.error && typeof data.error.code === 'string') {
+      code = data.error.code
+      message =
+        typeof data.error.message === 'string' ? data.error.message : message
+      details = data.error.details
+    }
+  } catch {
+    // Non-JSON error body: keep the generic code and message.
+  }
+  return new ApiError(response.status, code, message, details)
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: ApiRequestOptions = {},
+): Promise<T> {
+  const { method = 'GET', body, token, public: isPublic = false } = options
+
+  const headers = new Headers()
+  if (body !== undefined) headers.set('Content-Type', 'application/json')
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch {
+    throw new ApiError(0, 'network_error', 'Could not reach the server. Please try again.')
+  }
+
+  if (!response.ok) {
+    if (response.status === 401 && token && !isPublic) {
+      unauthorizedHandler?.()
+    }
+    throw await toApiError(response)
+  }
+
+  if (response.status === 204) {
+    return undefined as T
+  }
+  return (await response.json()) as T
+}
+
+export function login(email: string, password: string): Promise<AuthResponse> {
+  return apiRequest<AuthResponse>('/api/auth/login', {
+    method: 'POST',
+    body: { email, password },
+    public: true,
+  })
+}
+
+export function register(email: string, password: string): Promise<AuthResponse> {
+  return apiRequest<AuthResponse>('/api/auth/register', {
+    method: 'POST',
+    body: { email, password },
+    public: true,
+  })
+}
+
+export function fetchCurrentUser(token: string): Promise<User> {
+  return apiRequest<User>('/api/auth/me', { token })
+}

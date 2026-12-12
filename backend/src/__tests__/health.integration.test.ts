@@ -56,6 +56,7 @@ describe("GET /health", () => {
         PORT: "3000",
         DATABASE_URL: databaseUrl,
         CORS_ORIGINS: "http://localhost:5173",
+        JWT_SECRET: "health-test-jwt-secret-with-plenty-of-length-0123456789",
       }),
       pool: unreachablePool,
       logger,

@@ -5,7 +5,20 @@ export interface AppConfig {
   port: number;
   nodeEnv: NodeEnv;
   corsOrigins: string[];
+  jwtSecret: string;
+  jwtExpiresIn: string;
+  jwtExpiresInSeconds: number;
 }
+
+const JWT_SECRET_MIN_LENGTH = 32;
+const DEFAULT_JWT_EXPIRES_IN = "24h";
+const JWT_EXPIRES_IN_PATTERN = /^([1-9]\d*)(s|m|h|d)$/;
+const UNIT_SECONDS: Record<string, number> = {
+  s: 1,
+  m: 60,
+  h: 60 * 60,
+  d: 24 * 60 * 60,
+};
 
 const NODE_ENVS: readonly NodeEnv[] = ["development", "test", "production"];
 
@@ -57,6 +70,33 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
     corsOrigins = parseCorsOrigins(rawCorsOrigins, problems);
   }
 
+  let jwtSecret: string | undefined;
+  const rawJwtSecret = env.JWT_SECRET;
+  if (!rawJwtSecret) {
+    problems.push("JWT_SECRET is required");
+  } else if (rawJwtSecret.length < JWT_SECRET_MIN_LENGTH) {
+    problems.push(
+      `JWT_SECRET must be at least ${JWT_SECRET_MIN_LENGTH} characters long`,
+    );
+  } else {
+    jwtSecret = rawJwtSecret;
+  }
+
+  let jwtExpiresIn = DEFAULT_JWT_EXPIRES_IN;
+  let jwtExpiresInSeconds = 24 * 60 * 60;
+  const rawJwtExpiresIn = env.JWT_EXPIRES_IN;
+  if (rawJwtExpiresIn !== undefined) {
+    const parsed = parseJwtExpiresIn(rawJwtExpiresIn);
+    if (parsed === undefined) {
+      problems.push(
+        "JWT_EXPIRES_IN must be a single-unit duration such as 30s, 15m, 24h, or 7d",
+      );
+    } else {
+      jwtExpiresIn = rawJwtExpiresIn;
+      jwtExpiresInSeconds = parsed;
+    }
+  }
+
   if (problems.length > 0) {
     throw new Error(`Invalid backend configuration: ${problems.join("; ")}`);
   }
@@ -66,7 +106,16 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
     port: port as number,
     nodeEnv: nodeEnv as NodeEnv,
     corsOrigins: corsOrigins as string[],
+    jwtSecret: jwtSecret as string,
+    jwtExpiresIn,
+    jwtExpiresInSeconds,
   };
+}
+
+function parseJwtExpiresIn(value: string): number | undefined {
+  const match = JWT_EXPIRES_IN_PATTERN.exec(value);
+  if (!match) return undefined;
+  return Number(match[1]) * UNIT_SECONDS[match[2] as string];
 }
 
 function isValidDatabaseUrl(value: string): boolean {

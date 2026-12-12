@@ -35,6 +35,7 @@ jobs:
       NODE_ENV: test
       PORT: "3000"
       CORS_ORIGINS: http://localhost:5173
+      JWT_SECRET: ci-dummy-jwt-secret-with-plenty-of-length-0123456789
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/event_test
       TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/event_test
     steps:
@@ -52,8 +53,6 @@ jobs:
         run: pnpm typecheck
       - name: Apply migrations to the empty test database
         run: pnpm --filter backend db:migrate
-      # Frontend tests land with the auth slice (#3); its script passes
-      # explicitly with no test files until then instead of being skipped.
       - name: Test
         run: pnpm test
       - name: Build
