@@ -94,3 +94,50 @@ export const events = pgTable(
 );
 
 export type Event = typeof events.$inferSelect;
+
+export const bookingStatusEnum = pgEnum("booking_status", [
+  "confirmed",
+  "cancelled",
+]);
+
+export type BookingStatus = (typeof bookingStatusEnum.enumValues)[number];
+
+/**
+ * A User's reservation of seats for one Event. The total price is
+ * snapshotted from the event price inside the booking transaction, so
+ * later price edits never rewrite it. Foreign keys restrict deletion so
+ * booking history can never be destroyed by removing a user or event.
+ */
+export const bookings = pgTable(
+  "bookings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "restrict" }),
+    tickets: integer("tickets").notNull(),
+    totalPricePaise: integer("total_price_paise").notNull(),
+    status: bookingStatusEnum("status").notNull().default("confirmed"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    check("bookings_tickets_at_least_one", sql`${table.tickets} >= 1`),
+    check(
+      "bookings_total_price_non_negative",
+      sql`${table.totalPricePaise} >= 0`,
+    ),
+    index("bookings_user_id_idx").on(table.userId),
+    index("bookings_event_id_idx").on(table.eventId),
+  ],
+);
+
+export type Booking = typeof bookings.$inferSelect;

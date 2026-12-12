@@ -5,6 +5,8 @@ import {
   type AuthenticatedRequest,
 } from "../auth/middleware.js";
 import { isUniqueViolation, type Db } from "../auth/users.js";
+import { bookEventSeats, toBookingRepresentation } from "../bookings/bookings.js";
+import { parseBookEventBody } from "../bookings/validation.js";
 import type { Clock } from "../clock.js";
 import { ApiError } from "../errors.js";
 import {
@@ -90,6 +92,26 @@ export function createEventsRouter({
         throw new ApiError(404, "not_found", "Event not found.");
       }
       res.status(200).json(toEventRepresentation(row));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post("/:id/book", requireAuth, async (req, res, next) => {
+    try {
+      const id = parseEventId(req.params.id);
+      const { tickets } = parseBookEventBody(req.body);
+      const userId = (req as AuthenticatedRequest).user?.id;
+      if (!userId) {
+        throw new ApiError(401, "unauthorized", "Invalid or expired access token.");
+      }
+      const { booking, event } = await bookEventSeats(db, {
+        userId,
+        eventId: id,
+        tickets,
+        now: clock.now(),
+      });
+      res.status(201).json(toBookingRepresentation(booking, event));
     } catch (err) {
       next(err);
     }

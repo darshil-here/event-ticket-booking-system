@@ -463,11 +463,12 @@ describe("bookings table constraints", () => {
     await seedUserAndEvent();
     await insertBookingSql({});
 
+    // ON DELETE RESTRICT raises restrict_violation (23001), unlike NO ACTION.
     await expect(pool.query("DELETE FROM users WHERE id = $1", [userId])).rejects.toMatchObject(
-      { code: "23503" },
+      { code: "23001" },
     );
     await expect(pool.query("DELETE FROM events WHERE id = $1", [eventId])).rejects.toMatchObject(
-      { code: "23503" },
+      { code: "23001" },
     );
   });
 
