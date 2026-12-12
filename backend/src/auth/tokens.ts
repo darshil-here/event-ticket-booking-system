@@ -8,8 +8,6 @@ export interface AccessTokenDeps {
 
 export interface VerifiedAccessToken {
   subject: string;
-  /** Client-side convenience claim only; authorisation always reads the database role. */
-  role: string | undefined;
 }
 
 export function signAccessToken(
@@ -36,8 +34,7 @@ export function verifyAccessToken(
   if (typeof decoded === "string" || !decoded.sub) {
     throw new Error("access token has no subject");
   }
-  return {
-    subject: decoded.sub,
-    role: typeof decoded.role === "string" ? decoded.role : undefined,
-  };
+  // The role claim is a client-side convenience only; callers authorise
+  // from the database role, so it is deliberately not surfaced here.
+  return { subject: decoded.sub };
 }

@@ -11,6 +11,7 @@ import {
   toUserRepresentation,
   type Db,
 } from "./users.js";
+import type { User } from "../db/schema.js";
 import { utf8ByteLength, parseAuthBody } from "./validation.js";
 
 export interface AuthRouterDeps {
@@ -47,6 +48,14 @@ export function createAuthRouter({
 }: AuthRouterDeps): Router {
   const router = Router();
 
+  const sendAuthResponse = (res: Response, status: number, user: User): void => {
+    const accessToken = signAccessToken(user, {
+      secret: jwtSecret,
+      expiresInSeconds: jwtExpiresInSeconds,
+    });
+    res.status(status).json({ accessToken, user: toUserRepresentation(user) });
+  };
+
   router.post("/register", async (req, res, next) => {
     try {
       const ip = clientIp(req);
@@ -77,11 +86,7 @@ export function createAuthRouter({
         throw err;
       }
 
-      const accessToken = signAccessToken(user, {
-        secret: jwtSecret,
-        expiresInSeconds: jwtExpiresInSeconds,
-      });
-      res.status(201).json({ accessToken, user: toUserRepresentation(user) });
+      sendAuthResponse(res, 201, user);
     } catch (err) {
       next(err);
     }
@@ -115,11 +120,7 @@ export function createAuthRouter({
         throw new ApiError(401, "invalid_credentials", INVALID_CREDENTIALS_MESSAGE);
       }
 
-      const accessToken = signAccessToken(user, {
-        secret: jwtSecret,
-        expiresInSeconds: jwtExpiresInSeconds,
-      });
-      res.status(200).json({ accessToken, user: toUserRepresentation(user) });
+      sendAuthResponse(res, 200, user);
     } catch (err) {
       next(err);
     }

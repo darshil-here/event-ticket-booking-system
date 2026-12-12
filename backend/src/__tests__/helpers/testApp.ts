@@ -1,4 +1,5 @@
 import { createApp } from "../../app.js";
+import type { AuthRateLimits } from "../../auth/rateLimit.js";
 import type { Clock } from "../../clock.js";
 import { loadConfig } from "../../config.js";
 import { createPool } from "../../db.js";
@@ -6,12 +7,7 @@ import { getTestDatabaseUrl } from "./testDb.js";
 
 export const TEST_JWT_SECRET = "test-jwt-secret-with-plenty-of-length-0123456789";
 
-export interface TestRateLimits {
-  loginMaxAttempts: number;
-  loginWindowMs: number;
-  registerMaxAttempts: number;
-  registerWindowMs: number;
-}
+export type TestRateLimits = AuthRateLimits;
 
 export interface CreateTestAppOptions {
   clock?: Clock;
