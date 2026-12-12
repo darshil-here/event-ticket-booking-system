@@ -98,7 +98,7 @@ describe('events api client', () => {
 
   const sampleEvent = {
     id: '11111111-1111-4111-8111-111111111111',
-    code: 'rock-fest-2026',
+    eventCode: 'ROCK-FEST-2026',
     name: 'Rock Fest',
     venue: 'City Arena',
     category: 'concert',
@@ -138,7 +138,7 @@ describe('events api client', () => {
   it('createEvent posts the creation payload as JSON', async () => {
     const fetchMock = mockApiFetch(() => ({ status: 201, body: sampleEvent }))
     const input = {
-      code: 'rock-fest-2026',
+      eventCode: 'rock-fest-2026',
       name: 'Rock Fest',
       venue: 'City Arena',
       category: 'concert' as const,

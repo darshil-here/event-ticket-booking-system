@@ -16,7 +16,7 @@ import {
 function eventFixture(index: number, overrides: Partial<EventItem> = {}): EventItem {
   return {
     id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
-    code: `event-${index}`,
+    eventCode: `EVENT-${index}`,
     name: `Event ${index}`,
     venue: 'City Arena',
     category: 'concert',
@@ -132,7 +132,7 @@ describe('event catalogue dashboard and detail', () => {
     expect(screen.getByRole('heading', { name: /upcoming events/i })).toBeInTheDocument()
   })
 
-  it('opens an event detail view with the same fields plus code and capacity', async () => {
+  it('opens an event detail view with the same fields plus eventCode and capacity', async () => {
     const events = [eventFixture(1)]
     renderApp('/', catalogueHandler(events))
     const user = userEvent.setup()
@@ -144,7 +144,7 @@ describe('event catalogue dashboard and detail', () => {
     expect(
       await screen.findByRole('heading', { name: 'Event 1' }),
     ).toBeInTheDocument()
-    expect(screen.getByText(/event-1/)).toBeInTheDocument()
+    expect(screen.getByText(/EVENT-1/)).toBeInTheDocument()
     expect(screen.getByText(/City Arena/)).toBeInTheDocument()
     expect(screen.getByText(/capacity/i)).toBeInTheDocument()
     expect(screen.getByText(/100 seats available/)).toBeInTheDocument()
@@ -224,7 +224,7 @@ describe('admin event creation', () => {
         events,
         (body) => {
           const created = eventFixture(1, {
-            code: String(body.code),
+            eventCode: String(body.eventCode),
             name: String(body.name),
             venue: String(body.venue),
             category: body.category as EventItem['category'],
@@ -245,7 +245,7 @@ describe('admin event creation', () => {
 
     expect(await screen.findByText(/event created/i)).toBeInTheDocument()
     expect(captured.body).toMatchObject({
-      code: 'rock-fest-2026',
+      eventCode: 'rock-fest-2026',
       name: 'Rock Fest',
       venue: 'City Arena',
       category: 'concert',
