@@ -14,6 +14,22 @@ const CATEGORIES: readonly EventCategory[] = [
   "other",
 ];
 
+const EVENT_FIELDS: ReadonlySet<string> = new Set([
+  "code",
+  "name",
+  "venue",
+  "category",
+  "startsAt",
+  "pricePaise",
+  "capacity",
+]);
+
+const NAME_MAX_LENGTH = 200;
+const VENUE_MAX_LENGTH = 200;
+const CODE_MAX_LENGTH = 64;
+const CODE_PATTERN = /^[a-z0-9][a-z0-9_-]*$/;
+const INT4_MAX = 2147483647;
+
 function validationError(issues: FieldIssue[]): ApiError {
   return new ApiError(400, "validation_error", "Validation failed.", issues);
 }
@@ -37,11 +53,19 @@ export interface CreateEventInput {
   capacity: number;
 }
 
+export interface ParseCreateEventBodyOptions {
+  /** Current instant from the injected clock; startsAt must be after it. */
+  now: Date;
+}
+
 /**
- * Parse an event-creation payload into typed input with strings trimmed
- * or normalised. Every problem found is collected under one 400 response.
+ * Strictly parse an event-creation payload: exactly the event fields,
+ * strings trimmed or normalised, every problem collected under one 400.
  */
-export function parseCreateEventBody(body: unknown): CreateEventInput {
+export function parseCreateEventBody(
+  body: unknown,
+  { now }: ParseCreateEventBodyOptions,
+): CreateEventInput {
   if (!isRecord(body)) {
     throw validationError([
       { field: "body", message: "Request body must be a JSON object." },
@@ -50,25 +74,64 @@ export function parseCreateEventBody(body: unknown): CreateEventInput {
 
   const issues: FieldIssue[] = [];
 
+  for (const key of Object.keys(body)) {
+    if (!EVENT_FIELDS.has(key)) {
+      issues.push({ field: key, message: "Unknown field." });
+    }
+  }
+
   let code: string | undefined;
   if (typeof body.code !== "string") {
     issues.push({ field: "code", message: "Event code is required." });
   } else {
-    code = normalizeEventCode(body.code);
+    const normalized = normalizeEventCode(body.code);
+    if (
+      normalized.length === 0 ||
+      normalized.length > CODE_MAX_LENGTH ||
+      !CODE_PATTERN.test(normalized)
+    ) {
+      issues.push({
+        field: "code",
+        message:
+          "Event code must be 1-64 characters of letters, digits, hyphens, or underscores, starting with a letter or digit.",
+      });
+    } else {
+      code = normalized;
+    }
   }
 
   let name: string | undefined;
   if (typeof body.name !== "string") {
     issues.push({ field: "name", message: "Name is required." });
   } else {
-    name = body.name.trim();
+    const trimmed = body.name.trim();
+    if (trimmed.length === 0) {
+      issues.push({ field: "name", message: "Name must not be empty." });
+    } else if (trimmed.length > NAME_MAX_LENGTH) {
+      issues.push({
+        field: "name",
+        message: `Name must be at most ${NAME_MAX_LENGTH} characters.`,
+      });
+    } else {
+      name = trimmed;
+    }
   }
 
   let venue: string | undefined;
   if (typeof body.venue !== "string") {
     issues.push({ field: "venue", message: "Venue is required." });
   } else {
-    venue = body.venue.trim();
+    const trimmed = body.venue.trim();
+    if (trimmed.length === 0) {
+      issues.push({ field: "venue", message: "Venue must not be empty." });
+    } else if (trimmed.length > VENUE_MAX_LENGTH) {
+      issues.push({
+        field: "venue",
+        message: `Venue must be at most ${VENUE_MAX_LENGTH} characters.`,
+      });
+    } else {
+      venue = trimmed;
+    }
   }
 
   let category: EventCategory | undefined;
@@ -93,6 +156,11 @@ export function parseCreateEventBody(body: unknown): CreateEventInput {
         field: "startsAt",
         message: "Start time must be a valid date and time.",
       });
+    } else if (parsed.getTime() <= now.getTime()) {
+      issues.push({
+        field: "startsAt",
+        message: "Start time must be in the future.",
+      });
     } else {
       startsAt = parsed;
     }
@@ -104,6 +172,11 @@ export function parseCreateEventBody(body: unknown): CreateEventInput {
       field: "pricePaise",
       message: "Price must be a whole number of paise.",
     });
+  } else if (body.pricePaise < 0 || body.pricePaise > INT4_MAX) {
+    issues.push({
+      field: "pricePaise",
+      message: `Price must be between 0 and ${INT4_MAX} paise.`,
+    });
   } else {
     pricePaise = body.pricePaise;
   }
@@ -113,6 +186,11 @@ export function parseCreateEventBody(body: unknown): CreateEventInput {
     issues.push({
       field: "capacity",
       message: "Capacity must be a whole number.",
+    });
+  } else if (body.capacity < 0 || body.capacity > INT4_MAX) {
+    issues.push({
+      field: "capacity",
+      message: `Capacity must be between 0 and ${INT4_MAX}.`,
     });
   } else {
     capacity = body.capacity;
