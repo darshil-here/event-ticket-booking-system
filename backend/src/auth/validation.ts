@@ -66,6 +66,11 @@ export function passwordPolicyIssue(password: string): string | undefined {
 export interface ParseAuthBodyOptions {
   /** Registration enforces the password byte rule; login treats any password as a credential attempt. */
   enforcePasswordPolicy: boolean;
+  /**
+   * Registration rejects malformed emails with 400. Login passes false so a
+   * malformed email is just a bad credential combination (generic 401).
+   */
+  validateEmailShape?: boolean;
 }
 
 /**
@@ -74,7 +79,7 @@ export interface ParseAuthBodyOptions {
  */
 export function parseAuthBody(
   body: unknown,
-  { enforcePasswordPolicy }: ParseAuthBodyOptions,
+  { enforcePasswordPolicy, validateEmailShape = true }: ParseAuthBodyOptions,
 ): AuthCredentials {
   const issues: FieldIssue[] = [];
 
@@ -96,7 +101,7 @@ export function parseAuthBody(
     issues.push({ field: "email", message: "Email is required." });
   } else {
     email = normalizeEmail(record.email);
-    if (!isValidEmail(email)) {
+    if (validateEmailShape && !isValidEmail(email)) {
       issues.push({ field: "email", message: "Email must be a valid email address." });
     }
   }

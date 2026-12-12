@@ -71,7 +71,7 @@ export function createAuthRouter({
           throw new ApiError(
             409,
             "email_already_registered",
-            "An account with this email already exists.",
+            "A user with this email already exists.",
           );
         }
         throw err;
@@ -98,6 +98,7 @@ export function createAuthRouter({
 
       const { email, password } = parseAuthBody(req.body, {
         enforcePasswordPolicy: false,
+        validateEmailShape: false,
       });
 
       const user = await findUserByEmail(db, email);
