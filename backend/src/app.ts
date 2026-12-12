@@ -11,6 +11,7 @@ import {
   type AuthRateLimits,
 } from "./auth/rateLimit.js";
 import { createAuthRouter } from "./auth/routes.js";
+import { createBookingsRouter } from "./bookings/routes.js";
 import { systemClock, type Clock } from "./clock.js";
 import * as schema from "./db/schema.js";
 import { createEventsRouter } from "./events/routes.js";
@@ -79,6 +80,11 @@ export function createApp({
       rateLimiter: new AuthRateLimiter(rateLimits, clock),
       requireAuth,
     }),
+  );
+
+  app.use(
+    "/api/bookings",
+    createBookingsRouter({ db, clock, requireAuth }),
   );
 
   app.use(

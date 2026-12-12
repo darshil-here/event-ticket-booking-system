@@ -258,7 +258,7 @@ export function parseCreateEventBody(
   };
 }
 
-const UUID_PATTERN =
+export const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -308,7 +308,7 @@ function parsePositiveCount(
  * whole number — including repeated params, which arrive as arrays — is
  * a 400 naming the offending field.
  */
-function collectPagination(
+export function collectPagination(
   query: Record<string, unknown>,
   issues: FieldIssue[],
 ): Pagination {
