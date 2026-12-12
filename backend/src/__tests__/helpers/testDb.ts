@@ -1,8 +1,8 @@
-import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import type { Pool } from "pg";
+import { loadEnvFileIfExists } from "../../env.js";
 
 /**
  * Load backend/.env when present (local Neon branches) without overriding
@@ -11,9 +11,7 @@ import type { Pool } from "pg";
 export function loadLocalEnv(): void {
   if (process.env.TEST_DATABASE_URL) return;
   const envPath = fileURLToPath(new URL("../../../.env", import.meta.url));
-  if (existsSync(envPath)) {
-    process.loadEnvFile(envPath);
-  }
+  loadEnvFileIfExists(envPath);
 }
 
 export function getTestDatabaseUrl(): string {

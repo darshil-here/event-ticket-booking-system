@@ -28,20 +28,26 @@ export class ApiError extends Error {
   }
 }
 
-export function sendError(
-  res: Response,
-  status: number,
-  code: string,
-  message: string,
-  details?: unknown,
-): void {
+export interface SendErrorOptions {
+  status: number;
+  code: string;
+  message: string;
+  details?: unknown;
+}
+
+export function sendError(res: Response, options: SendErrorOptions): void {
+  const { status, code, message, details } = options;
   const envelope: ErrorEnvelope = { error: { code, message } };
   if (details !== undefined) envelope.error.details = details;
   res.status(status).json(envelope);
 }
 
 export const notFoundHandler: RequestHandler = (_req, res) => {
-  sendError(res, 404, "not_found", "The requested resource was not found.");
+  sendError(res, {
+    status: 404,
+    code: "not_found",
+    message: "The requested resource was not found.",
+  });
 };
 
 interface BodyParserError extends Error {
@@ -67,7 +73,12 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
       } else {
         logger.warn({ status: err.status, code: err.code }, "request rejected");
       }
-      sendError(res, err.status, err.code, err.message, err.details);
+      sendError(res, {
+        status: err.status,
+        code: err.code,
+        message: err.message,
+        details: err.details,
+      });
       return;
     }
 
@@ -75,17 +86,29 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
 
     if (bodyError.type === "entity.too.large" || bodyError.status === 413) {
       logger.warn({ status: 413, code: "payload_too_large" }, "request rejected");
-      sendError(res, 413, "payload_too_large", "Request body is too large.");
+      sendError(res, {
+        status: 413,
+        code: "payload_too_large",
+        message: "Request body is too large.",
+      });
       return;
     }
 
     if (bodyError.type === "entity.parse.failed" || err instanceof SyntaxError) {
       logger.warn({ status: 400, code: "malformed_json" }, "request rejected");
-      sendError(res, 400, "malformed_json", "Request body is not valid JSON.");
+      sendError(res, {
+        status: 400,
+        code: "malformed_json",
+        message: "Request body is not valid JSON.",
+      });
       return;
     }
 
     logger.error(errorLogFields(err), "request failed");
-    sendError(res, 500, "internal_error", "Internal server error.");
+    sendError(res, {
+      status: 500,
+      code: "internal_error",
+      message: "Internal server error.",
+    });
   };
 }

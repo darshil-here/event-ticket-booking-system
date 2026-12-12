@@ -1,17 +1,14 @@
-import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { createPool } from "./db.js";
+import { loadEnvFileIfExists } from "./env.js";
 import { createLogger } from "./logger.js";
 
 // Local development reads backend/.env; deployed environments (Render)
 // inject real environment variables, which always take precedence because
 // loadEnvFile does not overwrite variables that are already set.
-const localEnvPath = fileURLToPath(new URL("../.env", import.meta.url));
-if (existsSync(localEnvPath)) {
-  process.loadEnvFile(localEnvPath);
-}
+loadEnvFileIfExists(fileURLToPath(new URL("../.env", import.meta.url)));
 
 function main(): void {
   const config = loadConfig(process.env);
