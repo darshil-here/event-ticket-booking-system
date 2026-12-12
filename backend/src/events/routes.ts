@@ -1,5 +1,6 @@
 import { Router, type RequestHandler } from "express";
 import {
+  adminAccessRequired,
   requireAdmin,
   type AuthenticatedRequest,
 } from "../auth/middleware.js";
@@ -64,7 +65,7 @@ export function createEventsRouter({
         search.includePast &&
         (req as AuthenticatedRequest).user?.role !== "admin"
       ) {
-        throw new ApiError(403, "forbidden", "Admin access is required.");
+        throw adminAccessRequired();
       }
       const { events: rows, total } = await searchEvents(db, {
         now: clock.now(),

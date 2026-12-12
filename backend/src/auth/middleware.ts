@@ -54,6 +54,11 @@ export function createRequireAuth({ db, jwtSecret }: RequireAuthDeps): RequestHa
   };
 }
 
+/** The one admin-required rejection, shared by the gate and conditional admin checks. */
+export function adminAccessRequired(): ApiError {
+  return new ApiError(403, "forbidden", "Admin access is required.");
+}
+
 /** Admin-only gate; must run after requireAuth. The server is authoritative over any client guard. */
 export const requireAdmin: RequestHandler = (req, _res, next) => {
   const user = (req as AuthenticatedRequest).user;
@@ -62,7 +67,7 @@ export const requireAdmin: RequestHandler = (req, _res, next) => {
     return;
   }
   if (user.role !== "admin") {
-    next(new ApiError(403, "forbidden", "Admin access is required."));
+    next(adminAccessRequired());
     return;
   }
   next();

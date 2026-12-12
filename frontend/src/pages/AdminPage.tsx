@@ -3,6 +3,8 @@ import { useState, type FormEvent } from 'react'
 import {
   ApiError,
   createEvent,
+  EVENT_CATEGORIES,
+  fieldIssuesFrom,
   type CreateEventInput,
   type EventCategory,
 } from '../api/client'
@@ -13,29 +15,6 @@ import { EventMeta } from '../components/EventMeta'
 import { rupeesToPaise } from '../format'
 
 const PAGE_SIZE = 20
-const CATEGORIES: { value: EventCategory; label: string }[] = [
-  { value: 'concert', label: 'concert' },
-  { value: 'conference', label: 'conference' },
-  { value: 'sports', label: 'sports' },
-  { value: 'theatre', label: 'theatre' },
-  { value: 'other', label: 'other' },
-]
-
-interface FieldIssue {
-  field: string
-  message: string
-}
-
-function fieldIssuesFrom(error: unknown): FieldIssue[] {
-  if (!(error instanceof ApiError) || !Array.isArray(error.details)) return []
-  return error.details.filter(
-    (detail): detail is FieldIssue =>
-      typeof detail === 'object' &&
-      detail !== null &&
-      typeof (detail as { field?: unknown }).field === 'string' &&
-      typeof (detail as { message?: unknown }).message === 'string',
-  ) as FieldIssue[]
-}
 
 const inputClassName =
   'mt-1 w-full rounded-md border border-neutral-300 px-3 py-2'
@@ -241,9 +220,9 @@ export function AdminPage() {
             }
             className={inputClassName}
           >
-            {CATEGORIES.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
+            {EVENT_CATEGORIES.map((category) => (
+              <option key={category} value={category}>
+                {category}
               </option>
             ))}
           </select>

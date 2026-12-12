@@ -27,6 +27,23 @@ export class ApiError extends Error {
   }
 }
 
+export interface FieldIssue {
+  field: string
+  message: string
+}
+
+/** Extract per-field validation details from an ApiError, if it carries any. */
+export function fieldIssuesFrom(error: unknown): FieldIssue[] {
+  if (!(error instanceof ApiError) || !Array.isArray(error.details)) return []
+  return error.details.filter(
+    (detail): detail is FieldIssue =>
+      typeof detail === 'object' &&
+      detail !== null &&
+      typeof (detail as { field?: unknown }).field === 'string' &&
+      typeof (detail as { message?: unknown }).message === 'string',
+  ) as FieldIssue[]
+}
+
 const API_BASE_URL = (
   (import.meta.env.VITE_API_BASE_URL as string | undefined) ??
   'http://localhost:3000'
@@ -130,6 +147,14 @@ export function fetchCurrentUser(token: string): Promise<User> {
 
 export type EventCategory = 'concert' | 'conference' | 'sports' | 'theatre' | 'other'
 
+export const EVENT_CATEGORIES: EventCategory[] = [
+  'concert',
+  'conference',
+  'sports',
+  'theatre',
+  'other',
+]
+
 /** The public event shape returned by the catalogue endpoints. */
 export interface EventItem {
   id: string
@@ -188,7 +213,7 @@ export interface EventSearchParams {
   includePast?: string | string[]
 }
 
-const EVENT_SEARCH_PARAM_KEYS: (keyof EventSearchParams)[] = [
+export const EVENT_SEARCH_PARAM_KEYS: (keyof EventSearchParams)[] = [
   'name',
   'venue',
   'category',

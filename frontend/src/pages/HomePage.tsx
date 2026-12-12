@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   ApiError,
-  type EventCategory,
+  EVENT_CATEGORIES,
+  EVENT_SEARCH_PARAM_KEYS,
+  fieldIssuesFrom,
   type EventSearchParams,
 } from '../api/client'
 import { useEventSearch } from '../api/useEventsPage'
@@ -20,46 +22,8 @@ import {
 const PAGE_SIZE = 20
 const TEXT_DEBOUNCE_MS = 300
 
-const CATEGORIES: { value: EventCategory; label: string }[] = [
-  { value: 'concert', label: 'concert' },
-  { value: 'conference', label: 'conference' },
-  { value: 'sports', label: 'sports' },
-  { value: 'theatre', label: 'theatre' },
-  { value: 'other', label: 'other' },
-]
-
-/** Dashboard URL parameters that map onto the search API. */
-const SEARCH_PARAM_KEYS: (keyof EventSearchParams)[] = [
-  'name',
-  'venue',
-  'category',
-  'from',
-  'to',
-  'minPricePaise',
-  'maxPricePaise',
-  'page',
-  'sort',
-  'includePast',
-]
-
 const inputClassName =
   'mt-1 w-full rounded-md border border-neutral-300 px-3 py-2'
-
-interface FieldIssue {
-  field: string
-  message: string
-}
-
-function fieldIssuesFrom(error: unknown): FieldIssue[] {
-  if (!(error instanceof ApiError) || !Array.isArray(error.details)) return []
-  return error.details.filter(
-    (detail): detail is FieldIssue =>
-      typeof detail === 'object' &&
-      detail !== null &&
-      typeof (detail as { field?: unknown }).field === 'string' &&
-      typeof (detail as { message?: unknown }).message === 'string',
-  ) as FieldIssue[]
-}
 
 /** Parse a rupees price draft: blank is unbounded, anything else must convert. */
 function parsePriceDraft(input: string): {
@@ -85,7 +49,7 @@ export function HomePage() {
   // The URL is the source of truth: every recognised parameter (including
   // hand-edited ones the API may reject) is forwarded to the search API.
   const searchQuery: EventSearchParams = {}
-  for (const key of SEARCH_PARAM_KEYS) {
+  for (const key of EVENT_SEARCH_PARAM_KEYS) {
     const values = searchParams.getAll(key)
     if (values.length === 1) searchQuery[key] = values[0] ?? ''
     else if (values.length > 1) searchQuery[key] = values
@@ -226,7 +190,7 @@ export function HomePage() {
     ? Math.max(1, Math.ceil(result.total / PAGE_SIZE))
     : 1
 
-  const hasActiveFilters = SEARCH_PARAM_KEYS.some(
+  const hasActiveFilters = EVENT_SEARCH_PARAM_KEYS.some(
     (key) => key !== 'page' && searchParams.has(key),
   )
 
@@ -313,9 +277,9 @@ export function HomePage() {
               className={inputClassName}
             >
               <option value="">All categories</option>
-              {CATEGORIES.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
+              {EVENT_CATEGORIES.map((category) => (
+                <option key={category} value={category}>
+                  {category}
                 </option>
               ))}
             </select>
