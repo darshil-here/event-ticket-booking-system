@@ -30,8 +30,9 @@ const EVENT_CODE_MAX_LENGTH = 64;
 const EVENT_CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]*$/;
 const INT4_MAX = 2147483647;
 // ISO-8601 instant with an explicit zone: YYYY-MM-DDTHH:mm[:ss[.sss]](Z|±HH:mm).
+// Capturing groups: year, month, day, hour, minute, second (optional).
 const ISO_INSTANT_PATTERN =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 
 function validationError(issues: FieldIssue[]): ApiError {
   return new ApiError(400, "validation_error", "Validation failed.", issues);
@@ -39,6 +40,48 @@ function validationError(issues: FieldIssue[]): ApiError {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * Parse a zoned ISO-8601 instant, or null when it is not one. JS `Date`
+ * silently rolls calendar-overflow components forward (February 30
+ * becomes March 2), so the calendar and clock components are validated
+ * here instead of trusting the parser.
+ */
+function parseZonedInstant(value: string): Date | null {
+  const match = ISO_INSTANT_PATTERN.exec(value);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = match[6] === undefined ? 0 : Number(match[6]);
+
+  if (month < 1 || month > 12) return null;
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [
+    31,
+    leapYear ? 29 : 28,
+    31,
+    30,
+    31,
+    30,
+    31,
+    31,
+    30,
+    31,
+    30,
+    31,
+  ][month - 1] as number;
+  if (day < 1 || day > daysInMonth) return null;
+  if (minute > 59 || second > 60) return null;
+  // 24:00 is the ISO end-of-day midnight; anything past it is overflow.
+  if (hour > 24 || (hour === 24 && (minute !== 0 || second !== 0))) return null;
+
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
 /** Normalise an EventCode for storage and lookup: trim, then uppercase. */
@@ -154,10 +197,8 @@ export function parseCreateEventBody(
     issues.push({ field: "startsAt", message: "Start time is required." });
   } else {
     const value = body.startsAt.trim();
-    const parsed = ISO_INSTANT_PATTERN.test(value)
-      ? new Date(value)
-      : new Date(Number.NaN);
-    if (Number.isNaN(parsed.getTime())) {
+    const parsed = parseZonedInstant(value);
+    if (parsed === null) {
       issues.push({
         field: "startsAt",
         message: "Start time must be an ISO 8601 date and time with a timezone.",
@@ -363,10 +404,8 @@ function parseSearchInstant(
 ): Date | undefined {
   if (value === undefined) return undefined;
   const trimmed = value.trim();
-  const parsed = ISO_INSTANT_PATTERN.test(trimmed)
-    ? new Date(trimmed)
-    : new Date(Number.NaN);
-  if (Number.isNaN(parsed.getTime())) {
+  const parsed = parseZonedInstant(trimmed);
+  if (parsed === null) {
     issues.push({
       field,
       message: `${label} must be an ISO 8601 date and time with a timezone.`,
