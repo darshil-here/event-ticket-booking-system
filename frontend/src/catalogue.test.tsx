@@ -195,7 +195,10 @@ function adminHandler(
 
 async function fillValidEventForm() {
   const user = userEvent.setup()
-  await user.type(screen.getByLabelText(/event code/i), 'rock-fest-2026')
+  await user.type(
+    await screen.findByLabelText(/event code/i),
+    'rock-fest-2026',
+  )
   await user.type(screen.getByLabelText(/^name$/i), 'Rock Fest')
   await user.type(screen.getByLabelText(/venue/i), 'City Arena')
   fireEvent.change(screen.getByLabelText(/start/i), {
