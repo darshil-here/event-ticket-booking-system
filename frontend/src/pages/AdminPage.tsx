@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import {
   ApiError,
   createEvent,
@@ -59,11 +59,11 @@ export function AdminPage() {
 
   // Deleting the last row of a page shrinks the total: fall back to the
   // new last page instead of stranding on an out-of-range empty page.
-  useEffect(() => {
-    if (listResult && listPage > totalPages) {
-      setListPage(totalPages)
-    }
-  }, [listResult, listPage, totalPages])
+  // Adjusted during render (like the dashboard URL sync) so the corrected
+  // page queries before anything commits.
+  if (listResult && listPage > totalPages) {
+    setListPage(totalPages)
+  }
 
   const queryClient = useQueryClient()
   const createMutation = useMutation({
