@@ -261,13 +261,16 @@ function parsePositiveCount(
 }
 
 /**
- * Parse page/limit query params (defaults 1/20, limit at most 100).
- * Anything present but not a positive whole number — including repeated
- * params, which arrive as arrays — is a 400 naming the offending field.
+ * Collect page/limit issues into `issues` (defaults 1/20, limit at most
+ * 100), so search parsing can report pagination problems alongside the
+ * filter problems in a single 400. Anything present but not a positive
+ * whole number — including repeated params, which arrive as arrays — is
+ * a 400 naming the offending field.
  */
-export function parsePagination(query: Record<string, unknown>): Pagination {
-  const issues: FieldIssue[] = [];
-
+function collectPagination(
+  query: Record<string, unknown>,
+  issues: FieldIssue[],
+): Pagination {
   let page = DEFAULT_PAGE;
   if (query.page !== undefined) {
     page =
@@ -297,9 +300,221 @@ export function parsePagination(query: Record<string, unknown>): Pagination {
     }
   }
 
+  return { page, limit };
+}
+
+/**
+ * Parse page/limit query params (defaults 1/20, limit at most 100).
+ * Anything present but not a positive whole number — including repeated
+ * params, which arrive as arrays — is a 400 naming the offending field.
+ */
+export function parsePagination(query: Record<string, unknown>): Pagination {
+  const issues: FieldIssue[] = [];
+  const pagination = collectPagination(query, issues);
+
   if (issues.length > 0) {
     throw validationError(issues);
   }
 
-  return { page, limit };
+  return pagination;
+}
+
+export type EventSortDirection = "asc" | "desc";
+
+export interface EventSearchQuery {
+  name?: string;
+  venue?: string;
+  category?: EventCategory;
+  from?: Date;
+  to?: Date;
+  minPricePaise?: number;
+  maxPricePaise?: number;
+  page: number;
+  limit: number;
+  sort: EventSortDirection;
+  includePast: boolean;
+}
+
+/**
+ * Read one query param as a single string. Repeated params arrive as
+ * arrays (and bracket params as objects); those are a 400, never silently
+ * first-value-wins.
+ */
+function singleQueryValue(
+  query: Record<string, unknown>,
+  field: string,
+  label: string,
+  issues: FieldIssue[],
+): string | undefined {
+  const value = query[field];
+  if (value === undefined) return undefined;
+  if (typeof value !== "string") {
+    issues.push({ field, message: `${label} must be a single value.` });
+    return undefined;
+  }
+  return value;
+}
+
+function parseSearchInstant(
+  value: string | undefined,
+  field: "from" | "to",
+  label: string,
+  issues: FieldIssue[],
+): Date | undefined {
+  if (value === undefined) return undefined;
+  const trimmed = value.trim();
+  const parsed = ISO_INSTANT_PATTERN.test(trimmed)
+    ? new Date(trimmed)
+    : new Date(Number.NaN);
+  if (Number.isNaN(parsed.getTime())) {
+    issues.push({
+      field,
+      message: `${label} must be an ISO 8601 date and time with a timezone.`,
+    });
+    return undefined;
+  }
+  return parsed;
+}
+
+function parseSearchPrice(
+  value: string | undefined,
+  field: "minPricePaise" | "maxPricePaise",
+  label: string,
+  issues: FieldIssue[],
+): number | undefined {
+  if (value === undefined) return undefined;
+  const trimmed = value.trim();
+  if (!/^-?\d+$/.test(trimmed)) {
+    issues.push({ field, message: `${label} must be a whole number of paise.` });
+    return undefined;
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > INT4_MAX) {
+    issues.push({
+      field,
+      message: `${label} must be between 0 and ${INT4_MAX} paise.`,
+    });
+    return undefined;
+  }
+  return parsed;
+}
+
+/**
+ * Parse the search query: conjunctive name/venue substring, category,
+ * inclusive date and price bounds, pagination, sort direction, and
+ * includePast. Every problem is collected under one 400. Blank name or
+ * venue means no filter; unknown parameters are ignored (as in the
+ * catalogue list). Date bounds must be zoned ISO-8601 instants, like
+ * `startsAt`.
+ */
+export function parseEventSearchQuery(
+  query: Record<string, unknown>,
+): EventSearchQuery {
+  const issues: FieldIssue[] = [];
+
+  const nameValue = singleQueryValue(query, "name", "Name", issues);
+  const name = nameValue?.trim() ? nameValue.trim() : undefined;
+
+  const venueValue = singleQueryValue(query, "venue", "Venue", issues);
+  const venue = venueValue?.trim() ? venueValue.trim() : undefined;
+
+  let category: EventCategory | undefined;
+  const categoryValue = singleQueryValue(query, "category", "Category", issues);
+  if (categoryValue !== undefined) {
+    if (!(CATEGORIES as readonly string[]).includes(categoryValue)) {
+      issues.push({
+        field: "category",
+        message: `Category must be one of: ${CATEGORIES.join(", ")}.`,
+      });
+    } else {
+      category = categoryValue as EventCategory;
+    }
+  }
+
+  const from = parseSearchInstant(
+    singleQueryValue(query, "from", "From", issues),
+    "from",
+    "From",
+    issues,
+  );
+  const to = parseSearchInstant(
+    singleQueryValue(query, "to", "To", issues),
+    "to",
+    "To",
+    issues,
+  );
+  if (from !== undefined && to !== undefined && from.getTime() > to.getTime()) {
+    issues.push({ field: "to", message: "To must be on or after from." });
+  }
+
+  const minPricePaise = parseSearchPrice(
+    singleQueryValue(query, "minPricePaise", "Min price", issues),
+    "minPricePaise",
+    "Min price",
+    issues,
+  );
+  const maxPricePaise = parseSearchPrice(
+    singleQueryValue(query, "maxPricePaise", "Max price", issues),
+    "maxPricePaise",
+    "Max price",
+    issues,
+  );
+  if (
+    minPricePaise !== undefined &&
+    maxPricePaise !== undefined &&
+    minPricePaise > maxPricePaise
+  ) {
+    issues.push({
+      field: "maxPricePaise",
+      message: "Max price must be on or after min price.",
+    });
+  }
+
+  const { page, limit } = collectPagination(query, issues);
+
+  let sort: EventSortDirection = "asc";
+  const sortValue = singleQueryValue(query, "sort", "Sort", issues);
+  if (sortValue !== undefined) {
+    if (sortValue === "asc" || sortValue === "desc") {
+      sort = sortValue;
+    } else {
+      issues.push({ field: "sort", message: "Sort must be asc or desc." });
+    }
+  }
+
+  let includePast = false;
+  const includePastValue = singleQueryValue(
+    query,
+    "includePast",
+    "includePast",
+    issues,
+  );
+  if (includePastValue !== undefined) {
+    if (includePastValue === "true") {
+      includePast = true;
+    } else if (includePastValue !== "false") {
+      issues.push({
+        field: "includePast",
+        message: "includePast must be true or false.",
+      });
+    }
+  }
+
+  if (issues.length > 0) {
+    throw validationError(issues);
+  }
+
+  return {
+    name,
+    venue,
+    category,
+    from,
+    to,
+    minPricePaise,
+    maxPricePaise,
+    page,
+    limit,
+    sort,
+    includePast,
+  };
 }
