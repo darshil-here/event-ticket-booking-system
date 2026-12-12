@@ -52,7 +52,7 @@ const inputClassName =
 export function AdminPage() {
   const { token } = useAuth()
 
-  const [code, setCode] = useState('')
+  const [eventCode, setEventCode] = useState('')
   const [name, setName] = useState('')
   const [venue, setVenue] = useState('')
   const [category, setCategory] = useState<EventCategory>('concert')
@@ -143,7 +143,7 @@ export function AdminPage() {
     setSubmitting(true)
     try {
       await createEvent(token, {
-        code: code.trim(),
+        eventCode: eventCode.trim(),
         name: name.trim(),
         venue: venue.trim(),
         category,
@@ -152,7 +152,7 @@ export function AdminPage() {
         capacity,
       })
       setNotice('Event created.')
-      setCode('')
+      setEventCode('')
       setName('')
       setVenue('')
       setCategory('concert')
@@ -167,7 +167,7 @@ export function AdminPage() {
         err.status === 409 &&
         err.code === 'event_code_already_exists'
       ) {
-        setFieldErrors({ code: err.message })
+        setFieldErrors({ eventCode: err.message })
       } else {
         const issues = fieldIssuesFrom(err)
         if (issues.length > 0) {
@@ -225,11 +225,11 @@ export function AdminPage() {
           </label>
           <input
             id="event-code"
-            value={code}
-            onChange={(changeEvent) => setCode(changeEvent.target.value)}
+            value={eventCode}
+            onChange={(changeEvent) => setEventCode(changeEvent.target.value)}
             className={inputClassName}
           />
-          {fieldError('code')}
+          {fieldError('eventCode')}
         </div>
 
         <div>
@@ -371,7 +371,7 @@ export function AdminPage() {
               className="rounded-xl border border-neutral-200 bg-white p-4"
             >
               <p className="font-medium">{event.name}</p>
-              <p className="text-sm text-neutral-600">{event.code}</p>
+              <p className="text-sm text-neutral-600">{event.eventCode}</p>
               <EventMeta event={event} />
               <p className="mt-1 text-sm text-neutral-600">
                 Capacity: {event.capacity}

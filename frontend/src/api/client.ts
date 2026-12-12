@@ -133,7 +133,7 @@ export type EventCategory = 'concert' | 'conference' | 'sports' | 'theatre' | 'o
 /** The public event shape returned by the catalogue endpoints. */
 export interface EventItem {
   id: string
-  code: string
+  eventCode: string
   name: string
   venue: string
   category: EventCategory
@@ -153,7 +153,7 @@ export interface EventsPage {
 }
 
 export interface CreateEventInput {
-  code: string
+  eventCode: string
   name: string
   venue: string
   category: EventCategory

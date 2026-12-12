@@ -80,7 +80,7 @@ export function EventDetailPage() {
         <div className="mt-4 rounded-xl border border-neutral-200 bg-white p-6">
           <h1 className="text-2xl font-semibold">{event.name}</h1>
           <p className="mt-1 text-sm text-neutral-600">
-            Event code: {event.code}
+            EventCode: {event.eventCode}
           </p>
           <EventMeta event={event} />
           <p className="mt-1 text-sm text-neutral-600">
