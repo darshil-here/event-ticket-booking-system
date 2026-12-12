@@ -1,8 +1,18 @@
 import cors from "cors";
+import { drizzle } from "drizzle-orm/node-postgres";
 import express, { type Express } from "express";
 import helmet from "helmet";
 import type { Pool } from "pg";
+import { createRequireAuth } from "./auth/middleware.js";
+import { PRODUCTION_HASH_COST } from "./auth/passwords.js";
+import {
+  AuthRateLimiter,
+  DEFAULT_AUTH_RATE_LIMITS,
+  type AuthRateLimits,
+} from "./auth/rateLimit.js";
+import { createAuthRouter } from "./auth/routes.js";
 import { systemClock, type Clock } from "./clock.js";
+import * as schema from "./db/schema.js";
 import type { AppConfig } from "./config.js";
 import { errorHandler, notFoundHandler } from "./errors.js";
 import { createHealthHandler } from "./health.js";
@@ -10,9 +20,13 @@ import { createLogger, type Logger } from "./logger.js";
 
 export interface CreateAppOptions {
   config: AppConfig;
-  pool: Pick<Pool, "query">;
+  pool: Pool;
   clock?: Clock;
   logger?: Logger;
+  /** bcrypt cost; defaults to the production cost of 12. Tests inject a lower cost. */
+  hashCost?: number;
+  /** Per-IP auth rate limits; defaults to the production limits. Tests inject tiny limits. */
+  rateLimits?: AuthRateLimits;
 }
 
 /**
@@ -25,6 +39,8 @@ export function createApp({
   pool,
   clock = systemClock,
   logger,
+  hashCost = PRODUCTION_HASH_COST,
+  rateLimits = DEFAULT_AUTH_RATE_LIMITS,
 }: CreateAppOptions): Express {
   const log: Logger =
     logger ?? createLogger(config.nodeEnv === "test" ? "silent" : "info");
@@ -49,6 +65,20 @@ export function createApp({
   app.use(express.json({ limit: "10kb" }));
 
   app.get("/health", createHealthHandler({ pool, clock, logger: log }));
+
+  const db = drizzle(pool, { schema });
+  const requireAuth = createRequireAuth({ db, jwtSecret: config.jwtSecret });
+  app.use(
+    "/api/auth",
+    createAuthRouter({
+      db,
+      jwtSecret: config.jwtSecret,
+      jwtExpiresInSeconds: config.jwtExpiresInSeconds,
+      hashCost,
+      rateLimiter: new AuthRateLimiter(rateLimits, clock),
+      requireAuth,
+    }),
+  );
 
   app.use(notFoundHandler);
   app.use(errorHandler(log));
