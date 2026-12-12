@@ -86,7 +86,9 @@ describe('event catalogue dashboard and detail', () => {
     expect(screen.getAllByText(/City Arena/).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/concert/).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/2026/).length).toBeGreaterThan(0)
-    expect(screen.getByText(/2,500\.50/)).toBeInTheDocument()
+    // The unit price appears in the event meta and again in the booking
+    // total preview for the default one ticket.
+    expect(screen.getAllByText(/2,500\.50/).length).toBeGreaterThan(0)
     expect(screen.getByText(/100 seats available/)).toBeInTheDocument()
     expect(screen.getByText(/\b0 seats available/)).toBeInTheDocument()
     expect(screen.getByText(/sold out/i)).toBeInTheDocument()

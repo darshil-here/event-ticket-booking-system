@@ -82,17 +82,24 @@ function bookingServer(events: EventItem[], options: BookingServerOptions = {}) 
       }
     }
 
+    // Reads return fresh copies, like real JSON parsing: returning the
+    // mutable server objects would make refetches look unchanged.
     if (url.includes('/api/events/search?') || url.includes('/api/events?')) {
       return {
         status: 200,
-        body: { data: events, page: 1, limit: 20, total: events.length },
+        body: {
+          data: events.map((event) => ({ ...event })),
+          page: 1,
+          limit: 20,
+          total: events.length,
+        },
       }
     }
 
     const detail = /\/api\/events\/([^/?]+)$/.exec(url)
     if (detail) {
       const found = events.find((event) => event.id === detail[1])
-      if (found) return { status: 200, body: found }
+      if (found) return { status: 200, body: { ...found } }
       return { status: 404, body: errorBody('not_found', 'Event not found.') }
     }
 

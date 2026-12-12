@@ -273,3 +273,41 @@ export function createEvent(
     token,
   })
 }
+
+export type BookingStatus = 'confirmed' | 'cancelled'
+
+/** The event fields embedded in a booking representation. */
+export interface BookingEventSummary {
+  id: string
+  eventCode: string
+  name: string
+  venue: string
+  category: EventCategory
+  startsAt: string
+  pricePaise: number
+}
+
+/** The public booking shape, with the total price snapshotted at booking time. */
+export interface Booking {
+  id: string
+  userId: string
+  eventId: string
+  tickets: number
+  totalPricePaise: number
+  status: BookingStatus
+  createdAt: string
+  updatedAt: string
+  event: BookingEventSummary
+}
+
+export function bookEvent(
+  token: string,
+  eventId: string,
+  tickets: number,
+): Promise<Booking> {
+  return apiRequest<Booking>(`/api/events/${eventId}/book`, {
+    method: 'POST',
+    body: { tickets },
+    token,
+  })
+}

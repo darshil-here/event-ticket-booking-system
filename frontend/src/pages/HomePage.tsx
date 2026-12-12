@@ -10,6 +10,7 @@ import {
 import { useEventSearch } from '../api/useEventsPage'
 import { useAuth } from '../auth/auth-context'
 import { AppShell } from '../components/AppShell'
+import { BookingControl } from '../components/BookingControl'
 import { EventMeta } from '../components/EventMeta'
 import {
   instantToLocalDayInput,
@@ -418,6 +419,7 @@ export function HomePage() {
                 {event.name}
               </Link>
               <EventMeta event={event} />
+              <BookingControl event={event} />
             </li>
           ))}
         </ul>
