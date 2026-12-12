@@ -28,7 +28,7 @@ const NAME_MAX_LENGTH = 200;
 const VENUE_MAX_LENGTH = 200;
 const EVENT_CODE_MAX_LENGTH = 64;
 const EVENT_CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]*$/;
-const INT4_MAX = 2147483647;
+export const INT4_MAX = 2147483647;
 // ISO-8601 instant with an explicit zone: YYYY-MM-DDTHH:mm[:ss[.sss]](Z|±HH:mm).
 // Capturing groups: year, month, day, hour, minute, second (optional).
 const ISO_INSTANT_PATTERN =
@@ -38,7 +38,7 @@ function validationError(issues: FieldIssue[]): ApiError {
   return new ApiError(400, "validation_error", "Validation failed.", issues);
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
