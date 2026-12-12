@@ -29,6 +29,9 @@ const VENUE_MAX_LENGTH = 200;
 const CODE_MAX_LENGTH = 64;
 const CODE_PATTERN = /^[a-z0-9][a-z0-9_-]*$/;
 const INT4_MAX = 2147483647;
+// ISO-8601 instant with an explicit zone: YYYY-MM-DDTHH:mm[:ss[.sss]](Z|±HH:mm).
+const ISO_INSTANT_PATTERN =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
 function validationError(issues: FieldIssue[]): ApiError {
   return new ApiError(400, "validation_error", "Validation failed.", issues);
@@ -150,11 +153,14 @@ export function parseCreateEventBody(
   if (typeof body.startsAt !== "string") {
     issues.push({ field: "startsAt", message: "Start time is required." });
   } else {
-    const parsed = new Date(body.startsAt);
+    const value = body.startsAt.trim();
+    const parsed = ISO_INSTANT_PATTERN.test(value)
+      ? new Date(value)
+      : new Date(Number.NaN);
     if (Number.isNaN(parsed.getTime())) {
       issues.push({
         field: "startsAt",
-        message: "Start time must be a valid date and time.",
+        message: "Start time must be an ISO 8601 date and time with a timezone.",
       });
     } else if (parsed.getTime() <= now.getTime()) {
       issues.push({
