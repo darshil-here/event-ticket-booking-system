@@ -356,6 +356,8 @@ describe("POST /api/events", () => {
       "",
       "2026-12-20",
       "2026-12-20T18:30:00",
+      // Calendar-overflow dates JS Date would silently roll over.
+      "2027-02-30T18:30:00.000Z",
       "Dec 20 2026 18:30:00",
       123456,
       null,
@@ -759,7 +761,6 @@ describe("GET /api/events/:id", () => {
 
   it.each([
     "not-a-uuid",
-    "search",
     "123",
     "1111111111111111111111111111111111",
     "11111111-1111-4111-8111-11111111111g",
@@ -773,5 +774,377 @@ describe("GET /api/events/:id", () => {
       res.body.error.details as { field: string }[] | undefined
     )?.map((detail) => detail.field);
     expect(fields).toContain("id");
+  });
+});
+
+describe("GET /api/events/search", () => {
+  let app: TestApp;
+  let pool: TestPool;
+
+  beforeAll(async () => {
+    ({ app, pool } = createTestApp({ clock: fakeClock }));
+    await applyMigrations(pool);
+  });
+
+  beforeEach(async () => {
+    await truncateUsers(pool);
+    await truncateEvents(pool);
+  });
+
+  afterAll(async () => {
+    await pool.end();
+  });
+
+  function searchAs(token: string, query = "") {
+    return request(app)
+      .get(`/api/events/search${query}`)
+      .set("Authorization", `Bearer ${token}`);
+  }
+
+  function codes(body: unknown): string[] {
+    return (body as { data: { eventCode: string }[] }).data.map(
+      (event) => event.eventCode,
+    );
+  }
+
+  function errorFields(body: unknown): string[] {
+    const details = (body as { error: { details?: { field: string }[] } }).error
+      .details;
+    return (details ?? []).map((detail) => detail.field);
+  }
+
+  it("is routed before /:id: searching is not a 404 for id 'search' and real ids still resolve", async () => {
+    const user = await insertTestUser(pool, "ada@example.com", "user");
+    const id = await insertEventFixture(pool, {
+      eventCode: "ROCK-FEST-2026",
+      startsAt: new Date("2026-12-20T18:30:00.000Z"),
+    });
+
+    const search = await searchAs(user.token);
+    expect(search.status).toBe(200);
+    expect(Object.keys(search.body).sort()).toEqual([
+      "data",
+      "limit",
+      "page",
+      "total",
+    ]);
+    expect(search.body).toMatchObject({ page: 1, limit: 20, total: 1 });
+    expect(codes(search.body)).toEqual(["ROCK-FEST-2026"]);
+
+    const byId = await request(app)
+      .get(`/api/events/${id}`)
+      .set("Authorization", `Bearer ${user.token}`);
+    expect(byId.status).toBe(200);
+    expect(byId.body.eventCode).toBe("ROCK-FEST-2026");
+  });
+
+  it("requires authentication", async () => {
+    const res = await request(app).get("/api/events/search");
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe("unauthorized");
+  });
+
+  async function seedSearchCatalogue(): Promise<string> {
+    const user = await insertTestUser(pool, "ada@example.com", "user");
+    await insertEventFixture(pool, {
+      eventCode: "ROCK-FEST",
+      name: "Rock Fest",
+      venue: "City Arena",
+      category: "concert",
+      startsAt: new Date("2026-12-20T18:30:00.000Z"),
+      pricePaise: 150000,
+    });
+    await insertEventFixture(pool, {
+      eventCode: "ROCK-POETRY",
+      name: "rock poetry night",
+      venue: "city library",
+      category: "theatre",
+      startsAt: new Date("2026-12-21T18:30:00.000Z"),
+      pricePaise: 50000,
+    });
+    await insertEventFixture(pool, {
+      eventCode: "JAZZ-NIGHT",
+      name: "Jazz Night",
+      venue: "City Arena",
+      category: "concert",
+      startsAt: new Date("2026-12-22T18:30:00.000Z"),
+      pricePaise: 150000,
+    });
+    await insertEventFixture(pool, {
+      eventCode: "ROCK-GALA",
+      name: "Rock Gala",
+      venue: "Grand Hall",
+      category: "concert",
+      startsAt: new Date("2026-12-23T18:30:00.000Z"),
+      pricePaise: 300000,
+    });
+    await insertEventFixture(pool, {
+      eventCode: "ROCK-PAST",
+      name: "Rock Past",
+      venue: "City Arena",
+      category: "concert",
+      startsAt: new Date("2026-12-11T18:30:00.000Z"),
+      pricePaise: 150000,
+    });
+    return user.token;
+  }
+
+  it("combines filters conjunctively (AND) with case-insensitive substring name/venue, exact category, and inclusive date/price bounds", async () => {
+    const token = await seedSearchCatalogue();
+
+    const byName = await searchAs(token, "?name=ROCK").expect(200);
+    expect(codes(byName.body)).toEqual(["ROCK-FEST", "ROCK-POETRY", "ROCK-GALA"]);
+    expect(byName.body.total).toBe(3);
+
+    const byVenue = await searchAs(token, "?name=rock&venue=CITY").expect(200);
+    expect(codes(byVenue.body)).toEqual(["ROCK-FEST", "ROCK-POETRY"]);
+
+    const byCategory = await searchAs(
+      token,
+      "?name=rock&venue=city&category=concert",
+    ).expect(200);
+    expect(codes(byCategory.body)).toEqual(["ROCK-FEST"]);
+
+    // Inclusive bounds: the exact start instant and exact price match.
+    const combined = await searchAs(
+      token,
+      "?name=rock&venue=city&category=concert" +
+        "&from=2026-12-20T18:30:00.000Z&to=2026-12-20T18:30:00.000Z" +
+        "&minPricePaise=150000&maxPricePaise=150000",
+    ).expect(200);
+    expect(codes(combined.body)).toEqual(["ROCK-FEST"]);
+    expect(combined.body.total).toBe(1);
+
+    // The same inclusive price bound without the other filters keeps both
+    // upcoming 150000-paise events and still excludes the past one.
+    const byPrice = await searchAs(
+      token,
+      "?minPricePaise=150000&maxPricePaise=150000",
+    ).expect(200);
+    expect(codes(byPrice.body)).toEqual(["ROCK-FEST", "JAZZ-NIGHT"]);
+  });
+
+  it("treats % and _ in name/venue searches literally, not as LIKE wildcards", async () => {
+    const user = await insertTestUser(pool, "ada@example.com", "user");
+    await insertEventFixture(pool, {
+      eventCode: "LIVE-PERCENT",
+      name: "100% Live",
+      venue: "Hall_1",
+      startsAt: new Date("2026-12-20T18:30:00.000Z"),
+    });
+    await insertEventFixture(pool, {
+      eventCode: "LIVE-1000",
+      name: "1000 Live",
+      venue: "HallX1",
+      startsAt: new Date("2026-12-21T18:30:00.000Z"),
+    });
+
+    const byName = await searchAs(user.token, "?name=100%25").expect(200);
+    expect(codes(byName.body)).toEqual(["LIVE-PERCENT"]);
+
+    const byVenue = await searchAs(user.token, "?venue=Hall_1").expect(200);
+    expect(codes(byVenue.body)).toEqual(["LIVE-PERCENT"]);
+  });
+
+  it("is upcoming-only by default, supports sort desc for any authenticated user, and gates includePast to admins", async () => {
+    const user = await insertTestUser(pool, "ada@example.com", "user");
+    const admin = await insertTestUser(pool, "root@example.com", "admin");
+    await insertEventFixture(pool, {
+      eventCode: "PAST-GIG",
+      startsAt: new Date("2026-12-11T18:30:00.000Z"),
+    });
+    await insertEventFixture(pool, {
+      eventCode: "STARTING-NOW",
+      startsAt: new Date(FAKE_NOW),
+    });
+    await insertEventFixture(pool, {
+      eventCode: "LATER-SHOW",
+      startsAt: new Date("2026-12-20T18:30:00.000Z"),
+    });
+    await insertEventFixture(pool, {
+      eventCode: "EARLY-SHOW",
+      startsAt: new Date("2026-12-15T18:30:00.000Z"),
+    });
+
+    const upcoming = await searchAs(user.token).expect(200);
+    expect(codes(upcoming.body)).toEqual(["EARLY-SHOW", "LATER-SHOW"]);
+
+    const explicitAsc = await searchAs(user.token, "?sort=asc").expect(200);
+    expect(codes(explicitAsc.body)).toEqual(["EARLY-SHOW", "LATER-SHOW"]);
+
+    const descending = await searchAs(user.token, "?sort=desc").expect(200);
+    expect(codes(descending.body)).toEqual(["LATER-SHOW", "EARLY-SHOW"]);
+
+    const notIncluded = await searchAs(
+      user.token,
+      "?includePast=false",
+    ).expect(200);
+    expect(codes(notIncluded.body)).toEqual(["EARLY-SHOW", "LATER-SHOW"]);
+
+    const forbidden = await searchAs(user.token, "?includePast=true");
+    expect(forbidden.status).toBe(403);
+    expect(forbidden.body).toEqual({
+      error: { code: "forbidden", message: expect.any(String) },
+    });
+
+    const withPast = await searchAs(
+      admin.token,
+      "?includePast=true",
+    ).expect(200);
+    expect(codes(withPast.body)).toEqual([
+      "PAST-GIG",
+      "STARTING-NOW",
+      "EARLY-SHOW",
+      "LATER-SHOW",
+    ]);
+
+    const withPastDesc = await searchAs(
+      admin.token,
+      "?includePast=true&sort=desc",
+    ).expect(200);
+    expect(codes(withPastDesc.body)).toEqual([
+      "LATER-SHOW",
+      "EARLY-SHOW",
+      "STARTING-NOW",
+      "PAST-GIG",
+    ]);
+  });
+
+  it("keeps a deterministic id tie-break for same-start events in both sort directions", async () => {
+    const user = await insertTestUser(pool, "ada@example.com", "user");
+    const firstId = await insertEventFixture(pool, {
+      eventCode: "TIE-ONE",
+      startsAt: new Date("2026-12-20T18:30:00.000Z"),
+    });
+    const secondId = await insertEventFixture(pool, {
+      eventCode: "TIE-TWO",
+      startsAt: new Date("2026-12-20T18:30:00.000Z"),
+    });
+    const sortedTieIds = [firstId, secondId].sort();
+
+    for (const query of ["", "?sort=desc"]) {
+      const res = await searchAs(user.token, query).expect(200);
+      expect((res.body.data as { id: string }[]).map((event) => event.id)).toEqual(
+        sortedTieIds,
+      );
+    }
+  });
+
+  it("paginates the filtered results with page/limit and a filtered total", async () => {
+    const user = await insertTestUser(pool, "ada@example.com", "user");
+    for (const [index, eventCode] of [
+      "SHOW-A",
+      "SHOW-B",
+      "SHOW-C",
+      "SHOW-D",
+      "SHOW-E",
+    ].entries()) {
+      await insertEventFixture(pool, {
+        eventCode,
+        category: index < 3 ? "concert" : "sports",
+        startsAt: new Date(`2026-12-2${index}T18:30:00.000Z`),
+      });
+    }
+
+    const page2 = await searchAs(
+      user.token,
+      "?category=concert&page=2&limit=2",
+    ).expect(200);
+    expect(page2.body).toMatchObject({ page: 2, limit: 2, total: 3 });
+    expect(codes(page2.body)).toEqual(["SHOW-C"]);
+
+    const beyond = await searchAs(
+      user.token,
+      "?category=concert&page=3&limit=2",
+    ).expect(200);
+    expect(beyond.body.data).toEqual([]);
+    expect(beyond.body.total).toBe(3);
+  });
+
+  it("treats blank name/venue as no filter and ignores unknown parameters", async () => {
+    const token = await seedSearchCatalogue();
+
+    const blank = await searchAs(token, "?name=&venue=%20%20").expect(200);
+    expect(blank.body.total).toBe(4);
+
+    const unknown = await searchAs(token, "?bogus=1").expect(200);
+    expect(unknown.body.total).toBe(4);
+  });
+
+  it.each([
+    ["category=party", "category"],
+    ["category=Concert", "category"],
+    ["category=", "category"],
+    ["from=not-a-date", "from"],
+    ["from=2026-12-20", "from"],
+    ["from=2026-12-20T18%3A30%3A00", "from"],
+    ["from=2026-02-30T00%3A00%3A00.000Z", "from"],
+    ["to=2026-02-29T00%3A00%3A00.000Z", "to"],
+    ["to=garbage", "to"],
+    [
+      "from=2026-12-22T00%3A00%3A00.000Z&to=2026-12-20T00%3A00%3A00.000Z",
+      "to",
+    ],
+    ["minPricePaise=-1", "minPricePaise"],
+    ["maxPricePaise=-100", "maxPricePaise"],
+    ["minPricePaise=10.5", "minPricePaise"],
+    ["minPricePaise=abc", "minPricePaise"],
+    ["maxPricePaise=", "maxPricePaise"],
+    ["minPricePaise=2147483648", "minPricePaise"],
+    ["minPricePaise=200000&maxPricePaise=100000", "maxPricePaise"],
+    ["sort=sideways", "sort"],
+    ["sort=ASC", "sort"],
+    ["sort=", "sort"],
+    ["includePast=yes", "includePast"],
+    ["includePast=1", "includePast"],
+    ["includePast=TRUE", "includePast"],
+    ["page=0", "page"],
+    ["page=abc", "page"],
+    ["limit=0", "limit"],
+    ["limit=101", "limit"],
+  ])("rejects invalid search query ?%s with 400 naming %s", async (query, field) => {
+    const user = await insertTestUser(pool, "ada@example.com", "user");
+
+    const res = await searchAs(user.token, `?${query}`);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("validation_error");
+    expect(errorFields(res.body)).toContain(field);
+  });
+
+  it.each([
+    ["name=a&name=b", "name"],
+    ["venue=a&venue=b", "venue"],
+    ["category=concert&category=sports", "category"],
+    ["from=2026-12-20T00%3A00%3A00.000Z&from=2026-12-21T00%3A00%3A00.000Z", "from"],
+    ["minPricePaise=1&minPricePaise=2", "minPricePaise"],
+    ["sort=asc&sort=desc", "sort"],
+    ["includePast=true&includePast=false", "includePast"],
+    ["page=1&page=2", "page"],
+  ])("rejects repeated search parameters ?%s with 400 naming %s", async (query, field) => {
+    const user = await insertTestUser(pool, "ada@example.com", "user");
+
+    const res = await searchAs(user.token, `?${query}`);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("validation_error");
+    expect(errorFields(res.body)).toContain(field);
+  });
+
+  it("collects multiple invalid search fields into one 400", async () => {
+    const user = await insertTestUser(pool, "ada@example.com", "user");
+
+    const res = await searchAs(user.token, "?category=party&sort=nope&page=0");
+    expect(res.status).toBe(400);
+    expect(errorFields(res.body)).toEqual(
+      expect.arrayContaining(["category", "sort", "page"]),
+    );
+  });
+
+  it("returns 400 before 403 when includePast=true is combined with an invalid filter", async () => {
+    const user = await insertTestUser(pool, "ada@example.com", "user");
+
+    const res = await searchAs(user.token, "?includePast=true&category=party");
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("validation_error");
+    expect(errorFields(res.body)).toContain("category");
   });
 });

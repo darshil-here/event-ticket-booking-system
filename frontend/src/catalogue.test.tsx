@@ -33,7 +33,7 @@ function eventFixture(index: number, overrides: Partial<EventItem> = {}): EventI
 function catalogueHandler(events: EventItem[]): FetchHandler {
   return (url) => {
     if (url.endsWith('/api/auth/me')) return { status: 200, body: regularUser }
-    if (url.includes('/api/events?')) {
+    if (url.includes('/api/events/search?') || url.includes('/api/events?')) {
       const page = Number(new URL(url).searchParams.get('page') ?? '1')
       const start = (page - 1) * 20
       return {
@@ -373,8 +373,9 @@ describe('events query cache', () => {
     await user.click(screen.getByRole('link', { name: /back to events/i }))
     expect(await screen.findByText('Event 1')).toBeInTheDocument()
 
-    const listRequests = requests.filter((url) =>
-      url.includes('/api/events?'),
+    const listRequests = requests.filter(
+      (url) =>
+        url.includes('/api/events?') || url.includes('/api/events/search?'),
     )
     expect(listRequests).toHaveLength(1)
   })
@@ -414,6 +415,6 @@ describe('events query cache', () => {
     const listRequests = requests.filter((url) =>
       url.includes('/api/events?'),
     )
-    expect(listRequests.length).toBeGreaterThanOrEqual(2)
+    expect(listRequests.length).toBeGreaterThanOrEqual(2) // admin list still uses the catalogue endpoint
   })
 })

@@ -1,5 +1,9 @@
 import { Router, type RequestHandler } from "express";
-import { requireAdmin } from "../auth/middleware.js";
+import {
+  adminAccessRequired,
+  requireAdmin,
+  type AuthenticatedRequest,
+} from "../auth/middleware.js";
 import { isUniqueViolation, type Db } from "../auth/users.js";
 import type { Clock } from "../clock.js";
 import { ApiError } from "../errors.js";
@@ -7,11 +11,13 @@ import {
   findEventById,
   insertEvent,
   listUpcomingEvents,
+  searchEvents,
   toEventRepresentation,
 } from "./events.js";
 import {
   parseCreateEventBody,
   parseEventId,
+  parseEventSearchQuery,
   parsePagination,
 } from "./validation.js";
 
@@ -42,6 +48,33 @@ export function createEventsRouter({
         data: rows.map(toEventRepresentation),
         page,
         limit,
+        total,
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Registered before /:id so "search" is never captured as an event id.
+  router.get("/search", requireAuth, async (req, res, next) => {
+    try {
+      const search = parseEventSearchQuery(
+        req.query as Record<string, unknown>,
+      );
+      if (
+        search.includePast &&
+        (req as AuthenticatedRequest).user?.role !== "admin"
+      ) {
+        throw adminAccessRequired();
+      }
+      const { events: rows, total } = await searchEvents(db, {
+        now: clock.now(),
+        ...search,
+      });
+      res.status(200).json({
+        data: rows.map(toEventRepresentation),
+        page: search.page,
+        limit: search.limit,
         total,
       });
     } catch (err) {

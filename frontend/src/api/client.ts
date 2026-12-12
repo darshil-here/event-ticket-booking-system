@@ -27,6 +27,23 @@ export class ApiError extends Error {
   }
 }
 
+export interface FieldIssue {
+  field: string
+  message: string
+}
+
+/** Extract per-field validation details from an ApiError, if it carries any. */
+export function fieldIssuesFrom(error: unknown): FieldIssue[] {
+  if (!(error instanceof ApiError) || !Array.isArray(error.details)) return []
+  return error.details.filter(
+    (detail): detail is FieldIssue =>
+      typeof detail === 'object' &&
+      detail !== null &&
+      typeof (detail as { field?: unknown }).field === 'string' &&
+      typeof (detail as { message?: unknown }).message === 'string',
+  ) as FieldIssue[]
+}
+
 const API_BASE_URL = (
   (import.meta.env.VITE_API_BASE_URL as string | undefined) ??
   'http://localhost:3000'
@@ -130,6 +147,14 @@ export function fetchCurrentUser(token: string): Promise<User> {
 
 export type EventCategory = 'concert' | 'conference' | 'sports' | 'theatre' | 'other'
 
+export const EVENT_CATEGORIES: EventCategory[] = [
+  'concert',
+  'conference',
+  'sports',
+  'theatre',
+  'other',
+]
+
 /** The public event shape returned by the catalogue endpoints. */
 export interface EventItem {
   id: string
@@ -168,6 +193,70 @@ export function fetchEvents(
   limit = 20,
 ): Promise<EventsPage> {
   return apiRequest<EventsPage>(`/api/events?page=${page}&limit=${limit}`, { token })
+}
+
+/**
+ * Search parameters using the API parameter names. Values are raw query
+ * strings — the dashboard URL is the source of truth, so hand-edited
+ * values pass through to the server unchanged.
+ */
+export interface EventSearchParams {
+  name?: string | string[]
+  venue?: string | string[]
+  category?: string | string[]
+  from?: string | string[]
+  to?: string | string[]
+  minPricePaise?: string | string[]
+  maxPricePaise?: string | string[]
+  page?: string | string[]
+  sort?: string | string[]
+  includePast?: string | string[]
+}
+
+export const EVENT_SEARCH_PARAM_KEYS: (keyof EventSearchParams)[] = [
+  'name',
+  'venue',
+  'category',
+  'from',
+  'to',
+  'minPricePaise',
+  'maxPricePaise',
+  'page',
+  'sort',
+  'includePast',
+]
+
+/**
+ * Build the search query in a stable parameter order. The page size is
+ * fixed at 20 in v1 and never comes from the dashboard URL.
+ */
+export function buildEventSearchQuery(
+  params: EventSearchParams,
+): URLSearchParams {
+  const query = new URLSearchParams()
+  for (const key of EVENT_SEARCH_PARAM_KEYS) {
+    const value = params[key]
+    if (value === undefined) continue
+    // Repeated values are forwarded as repeated parameters so the server
+    // rejects them instead of the first value silently winning.
+    if (Array.isArray(value)) {
+      for (const entry of value) query.append(key, entry)
+    } else {
+      query.append(key, value)
+    }
+  }
+  query.set('limit', '20')
+  return query
+}
+
+export function searchEvents(
+  token: string,
+  params: EventSearchParams = {},
+): Promise<EventsPage> {
+  return apiRequest<EventsPage>(
+    `/api/events/search?${buildEventSearchQuery(params).toString()}`,
+    { token },
+  )
 }
 
 export function fetchEvent(token: string, id: string): Promise<EventItem> {

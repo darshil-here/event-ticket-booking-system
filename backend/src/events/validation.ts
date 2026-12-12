@@ -30,8 +30,9 @@ const EVENT_CODE_MAX_LENGTH = 64;
 const EVENT_CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]*$/;
 const INT4_MAX = 2147483647;
 // ISO-8601 instant with an explicit zone: YYYY-MM-DDTHH:mm[:ss[.sss]](Z|±HH:mm).
+// Capturing groups: year, month, day, hour, minute, second (optional).
 const ISO_INSTANT_PATTERN =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 
 function validationError(issues: FieldIssue[]): ApiError {
   return new ApiError(400, "validation_error", "Validation failed.", issues);
@@ -39,6 +40,48 @@ function validationError(issues: FieldIssue[]): ApiError {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * Parse a zoned ISO-8601 instant, or null when it is not one. JS `Date`
+ * silently rolls calendar-overflow components forward (February 30
+ * becomes March 2), so the calendar and clock components are validated
+ * here instead of trusting the parser.
+ */
+function parseZonedInstant(value: string): Date | null {
+  const match = ISO_INSTANT_PATTERN.exec(value);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = match[6] === undefined ? 0 : Number(match[6]);
+
+  if (month < 1 || month > 12) return null;
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [
+    31,
+    leapYear ? 29 : 28,
+    31,
+    30,
+    31,
+    30,
+    31,
+    31,
+    30,
+    31,
+    30,
+    31,
+  ][month - 1] as number;
+  if (day < 1 || day > daysInMonth) return null;
+  if (minute > 59 || second > 60) return null;
+  // 24:00 is the ISO end-of-day midnight; anything past it is overflow.
+  if (hour > 24 || (hour === 24 && (minute !== 0 || second !== 0))) return null;
+
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
 /** Normalise an EventCode for storage and lookup: trim, then uppercase. */
@@ -154,10 +197,8 @@ export function parseCreateEventBody(
     issues.push({ field: "startsAt", message: "Start time is required." });
   } else {
     const value = body.startsAt.trim();
-    const parsed = ISO_INSTANT_PATTERN.test(value)
-      ? new Date(value)
-      : new Date(Number.NaN);
-    if (Number.isNaN(parsed.getTime())) {
+    const parsed = parseZonedInstant(value);
+    if (parsed === null) {
       issues.push({
         field: "startsAt",
         message: "Start time must be an ISO 8601 date and time with a timezone.",
@@ -261,13 +302,16 @@ function parsePositiveCount(
 }
 
 /**
- * Parse page/limit query params (defaults 1/20, limit at most 100).
- * Anything present but not a positive whole number — including repeated
- * params, which arrive as arrays — is a 400 naming the offending field.
+ * Collect page/limit issues into `issues` (defaults 1/20, limit at most
+ * 100), so search parsing can report pagination problems alongside the
+ * filter problems in a single 400. Anything present but not a positive
+ * whole number — including repeated params, which arrive as arrays — is
+ * a 400 naming the offending field.
  */
-export function parsePagination(query: Record<string, unknown>): Pagination {
-  const issues: FieldIssue[] = [];
-
+function collectPagination(
+  query: Record<string, unknown>,
+  issues: FieldIssue[],
+): Pagination {
   let page = DEFAULT_PAGE;
   if (query.page !== undefined) {
     page =
@@ -297,9 +341,219 @@ export function parsePagination(query: Record<string, unknown>): Pagination {
     }
   }
 
+  return { page, limit };
+}
+
+/**
+ * Parse page/limit query params (defaults 1/20, limit at most 100).
+ * Anything present but not a positive whole number — including repeated
+ * params, which arrive as arrays — is a 400 naming the offending field.
+ */
+export function parsePagination(query: Record<string, unknown>): Pagination {
+  const issues: FieldIssue[] = [];
+  const pagination = collectPagination(query, issues);
+
   if (issues.length > 0) {
     throw validationError(issues);
   }
 
-  return { page, limit };
+  return pagination;
+}
+
+export type EventSortDirection = "asc" | "desc";
+
+export interface EventSearchQuery {
+  name?: string;
+  venue?: string;
+  category?: EventCategory;
+  from?: Date;
+  to?: Date;
+  minPricePaise?: number;
+  maxPricePaise?: number;
+  page: number;
+  limit: number;
+  sort: EventSortDirection;
+  includePast: boolean;
+}
+
+/**
+ * Read one query param as a single string. Repeated params arrive as
+ * arrays (and bracket params as objects); those are a 400, never silently
+ * first-value-wins.
+ */
+function singleQueryValue(
+  query: Record<string, unknown>,
+  field: string,
+  label: string,
+  issues: FieldIssue[],
+): string | undefined {
+  const value = query[field];
+  if (value === undefined) return undefined;
+  if (typeof value !== "string") {
+    issues.push({ field, message: `${label} must be a single value.` });
+    return undefined;
+  }
+  return value;
+}
+
+function parseSearchInstant(
+  value: string | undefined,
+  field: "from" | "to",
+  label: string,
+  issues: FieldIssue[],
+): Date | undefined {
+  if (value === undefined) return undefined;
+  const trimmed = value.trim();
+  const parsed = parseZonedInstant(trimmed);
+  if (parsed === null) {
+    issues.push({
+      field,
+      message: `${label} must be an ISO 8601 date and time with a timezone.`,
+    });
+    return undefined;
+  }
+  return parsed;
+}
+
+function parseSearchPrice(
+  value: string | undefined,
+  field: "minPricePaise" | "maxPricePaise",
+  label: string,
+  issues: FieldIssue[],
+): number | undefined {
+  if (value === undefined) return undefined;
+  const trimmed = value.trim();
+  if (!/^-?\d+$/.test(trimmed)) {
+    issues.push({ field, message: `${label} must be a whole number of paise.` });
+    return undefined;
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > INT4_MAX) {
+    issues.push({
+      field,
+      message: `${label} must be between 0 and ${INT4_MAX} paise.`,
+    });
+    return undefined;
+  }
+  return parsed;
+}
+
+/**
+ * Parse the search query: conjunctive name/venue substring, category,
+ * inclusive date and price bounds, pagination, sort direction, and
+ * includePast. Every problem is collected under one 400. Blank name or
+ * venue means no filter; unknown parameters are ignored (as in the
+ * catalogue list). Date bounds must be zoned ISO-8601 instants, like
+ * `startsAt`.
+ */
+export function parseEventSearchQuery(
+  query: Record<string, unknown>,
+): EventSearchQuery {
+  const issues: FieldIssue[] = [];
+
+  const nameValue = singleQueryValue(query, "name", "Name", issues);
+  const name = nameValue?.trim() ? nameValue.trim() : undefined;
+
+  const venueValue = singleQueryValue(query, "venue", "Venue", issues);
+  const venue = venueValue?.trim() ? venueValue.trim() : undefined;
+
+  let category: EventCategory | undefined;
+  const categoryValue = singleQueryValue(query, "category", "Category", issues);
+  if (categoryValue !== undefined) {
+    if (!(CATEGORIES as readonly string[]).includes(categoryValue)) {
+      issues.push({
+        field: "category",
+        message: `Category must be one of: ${CATEGORIES.join(", ")}.`,
+      });
+    } else {
+      category = categoryValue as EventCategory;
+    }
+  }
+
+  const from = parseSearchInstant(
+    singleQueryValue(query, "from", "From", issues),
+    "from",
+    "From",
+    issues,
+  );
+  const to = parseSearchInstant(
+    singleQueryValue(query, "to", "To", issues),
+    "to",
+    "To",
+    issues,
+  );
+  if (from !== undefined && to !== undefined && from.getTime() > to.getTime()) {
+    issues.push({ field: "to", message: "To must be on or after from." });
+  }
+
+  const minPricePaise = parseSearchPrice(
+    singleQueryValue(query, "minPricePaise", "Min price", issues),
+    "minPricePaise",
+    "Min price",
+    issues,
+  );
+  const maxPricePaise = parseSearchPrice(
+    singleQueryValue(query, "maxPricePaise", "Max price", issues),
+    "maxPricePaise",
+    "Max price",
+    issues,
+  );
+  if (
+    minPricePaise !== undefined &&
+    maxPricePaise !== undefined &&
+    minPricePaise > maxPricePaise
+  ) {
+    issues.push({
+      field: "maxPricePaise",
+      message: "Max price must be on or after min price.",
+    });
+  }
+
+  const { page, limit } = collectPagination(query, issues);
+
+  let sort: EventSortDirection = "asc";
+  const sortValue = singleQueryValue(query, "sort", "Sort", issues);
+  if (sortValue !== undefined) {
+    if (sortValue === "asc" || sortValue === "desc") {
+      sort = sortValue;
+    } else {
+      issues.push({ field: "sort", message: "Sort must be asc or desc." });
+    }
+  }
+
+  let includePast = false;
+  const includePastValue = singleQueryValue(
+    query,
+    "includePast",
+    "includePast",
+    issues,
+  );
+  if (includePastValue !== undefined) {
+    if (includePastValue === "true") {
+      includePast = true;
+    } else if (includePastValue !== "false") {
+      issues.push({
+        field: "includePast",
+        message: "includePast must be true or false.",
+      });
+    }
+  }
+
+  if (issues.length > 0) {
+    throw validationError(issues);
+  }
+
+  return {
+    name,
+    venue,
+    category,
+    from,
+    to,
+    minPricePaise,
+    maxPricePaise,
+    page,
+    limit,
+    sort,
+    includePast,
+  };
 }
