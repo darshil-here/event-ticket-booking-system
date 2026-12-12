@@ -53,7 +53,7 @@ export type EventCategory = (typeof eventCategoryEnum.enumValues)[number];
 
 /**
  * Scheduled occurrences Users can book seats for. The EventCode is stored
- * normalised (trimmed, lowercased) by the application and enforced by a
+ * normalised (trimmed, uppercased) by the application and enforced by a
  * check constraint; the unique constraint makes concurrent duplicate
  * creations safe. SeatsAvailable starts at Capacity and is later moved
  * only inside booking transactions (see ADR 0004).
@@ -62,7 +62,7 @@ export const events = pgTable(
   "events",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    code: text("event_code").notNull().unique(),
+    eventCode: text("event_code").notNull().unique(),
     name: text("name").notNull(),
     venue: text("venue").notNull(),
     category: eventCategoryEnum("category").notNull(),
@@ -80,8 +80,8 @@ export const events = pgTable(
   },
   (table) => [
     check(
-      "events_code_normalised",
-      sql`${table.code} = lower(btrim(${table.code}))`,
+      "events_event_code_normalised",
+      sql`${table.eventCode} = upper(btrim(${table.eventCode}))`,
     ),
     check("events_capacity_non_negative", sql`${table.capacity} >= 0`),
     check("events_price_non_negative", sql`${table.pricePaise} >= 0`),

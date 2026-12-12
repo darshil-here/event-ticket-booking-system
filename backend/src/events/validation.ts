@@ -15,7 +15,7 @@ const CATEGORIES: readonly EventCategory[] = [
 ];
 
 const EVENT_FIELDS: ReadonlySet<string> = new Set([
-  "code",
+  "eventCode",
   "name",
   "venue",
   "category",
@@ -26,8 +26,8 @@ const EVENT_FIELDS: ReadonlySet<string> = new Set([
 
 const NAME_MAX_LENGTH = 200;
 const VENUE_MAX_LENGTH = 200;
-const CODE_MAX_LENGTH = 64;
-const CODE_PATTERN = /^[a-z0-9][a-z0-9_-]*$/;
+const EVENT_CODE_MAX_LENGTH = 64;
+const EVENT_CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]*$/;
 const INT4_MAX = 2147483647;
 // ISO-8601 instant with an explicit zone: YYYY-MM-DDTHH:mm[:ss[.sss]](Z|±HH:mm).
 const ISO_INSTANT_PATTERN =
@@ -41,13 +41,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-/** Normalise an EventCode for storage and lookup: trim, then lowercase. */
-export function normalizeEventCode(code: string): string {
-  return code.trim().toLowerCase();
+/** Normalise an EventCode for storage and lookup: trim, then uppercase. */
+export function normalizeEventCode(eventCode: string): string {
+  return eventCode.trim().toUpperCase();
 }
 
 export interface CreateEventInput {
-  code: string;
+  eventCode: string;
   name: string;
   venue: string;
   category: EventCategory;
@@ -83,23 +83,23 @@ export function parseCreateEventBody(
     }
   }
 
-  let code: string | undefined;
-  if (typeof body.code !== "string") {
-    issues.push({ field: "code", message: "Event code is required." });
+  let eventCode: string | undefined;
+  if (typeof body.eventCode !== "string") {
+    issues.push({ field: "eventCode", message: "Event code is required." });
   } else {
-    const normalized = normalizeEventCode(body.code);
+    const normalized = normalizeEventCode(body.eventCode);
     if (
       normalized.length === 0 ||
-      normalized.length > CODE_MAX_LENGTH ||
-      !CODE_PATTERN.test(normalized)
+      normalized.length > EVENT_CODE_MAX_LENGTH ||
+      !EVENT_CODE_PATTERN.test(normalized)
     ) {
       issues.push({
-        field: "code",
+        field: "eventCode",
         message:
           "Event code must be 1-64 characters of letters, digits, hyphens, or underscores, starting with a letter or digit.",
       });
     } else {
-      code = normalized;
+      eventCode = normalized;
     }
   }
 
@@ -207,7 +207,7 @@ export function parseCreateEventBody(
   }
 
   return {
-    code: code as string,
+    eventCode: eventCode as string,
     name: name as string,
     venue: venue as string,
     category: category as EventCategory,

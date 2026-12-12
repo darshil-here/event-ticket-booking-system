@@ -5,7 +5,7 @@ import type { CreateEventInput } from "./validation.js";
 
 export interface EventRepresentation {
   id: string;
-  code: string;
+  eventCode: string;
   name: string;
   venue: string;
   category: EventCategory;
@@ -21,7 +21,7 @@ export interface EventRepresentation {
 export function toEventRepresentation(row: Event): EventRepresentation {
   return {
     id: row.id,
-    code: row.code,
+    eventCode: row.eventCode,
     name: row.name,
     venue: row.venue,
     category: row.category,
