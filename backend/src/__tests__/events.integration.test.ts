@@ -37,7 +37,7 @@ async function insertTestUser(
 }
 
 interface EventFixture {
-  code: string;
+  eventCode: string;
   name?: string;
   venue?: string;
   category?: EventCategory;
@@ -57,8 +57,8 @@ async function insertEventFixture(
   const [row] = await db
     .insert(events)
     .values({
-      code: fixture.code,
-      name: fixture.name ?? `Event ${fixture.code}`,
+      eventCode: fixture.eventCode,
+      name: fixture.name ?? `Event ${fixture.eventCode}`,
       venue: fixture.venue ?? "City Arena",
       category: fixture.category ?? "concert",
       startsAt: fixture.startsAt,
@@ -72,7 +72,7 @@ async function insertEventFixture(
 
 function createEventPayload(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    code: "rock-fest-2026",
+    eventCode: "rock-fest-2026",
     name: "Rock Fest",
     venue: "City Arena",
     category: "concert",
@@ -109,7 +109,7 @@ describe("POST /api/events", () => {
       .set("Authorization", `Bearer ${admin.token}`)
       .send(
         createEventPayload({
-          code: "  ROCK-Fest-2026 ",
+          eventCode: "  ROCK-Fest-2026 ",
           name: "  Rock Fest  ",
           venue: "  City Arena  ",
         }),
@@ -119,8 +119,8 @@ describe("POST /api/events", () => {
     expect(Object.keys(res.body).sort()).toEqual([
       "capacity",
       "category",
-      "code",
       "createdAt",
+      "eventCode",
       "id",
       "name",
       "pricePaise",
@@ -130,7 +130,7 @@ describe("POST /api/events", () => {
       "venue",
     ]);
     expect(res.body).toMatchObject({
-      code: "rock-fest-2026",
+      eventCode: "ROCK-FEST-2026",
       name: "Rock Fest",
       venue: "City Arena",
       category: "concert",
@@ -146,7 +146,7 @@ describe("POST /api/events", () => {
     expect(Number.isNaN(Date.parse(res.body.createdAt))).toBe(false);
   });
 
-  it("persists the normalised code, paise price, and seat counter in the database", async () => {
+  it("persists the normalised eventCode, paise price, and seat counter in the database", async () => {
     const admin = await insertTestUser(pool, "root@example.com", "admin");
 
     await request(app)
@@ -160,7 +160,7 @@ describe("POST /api/events", () => {
     );
     expect(stored.rows).toHaveLength(1);
     expect(stored.rows[0]).toMatchObject({
-      event_code: "rock-fest-2026",
+      event_code: "ROCK-FEST-2026",
       name: "Rock Fest",
       venue: "City Arena",
       category: "concert",
@@ -269,7 +269,7 @@ describe("POST /api/events", () => {
     expect(res.body.error.code).toBe("validation_error");
     expect(fieldNames(res.body)).toEqual(
       expect.arrayContaining([
-        "code",
+        "eventCode",
         "name",
         "venue",
         "category",
@@ -287,7 +287,7 @@ describe("POST /api/events", () => {
     const res = await request(app)
       .post("/api/events")
       .set("Authorization", `Bearer ${admin.token}`)
-      .send([{ code: "rock-fest-2026" }]);
+      .send([{ eventCode: "rock-fest-2026" }]);
 
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe("validation_error");
@@ -317,7 +317,7 @@ describe("POST /api/events", () => {
     }
 
     const ok = await post({
-      code: "boundary-fest",
+      eventCode: "boundary-fest",
       name: "n".repeat(200),
       venue: "v".repeat(200),
     });
@@ -341,11 +341,11 @@ describe("POST /api/events", () => {
 
   it("requires a valid future startsAt per the injected clock", async () => {
     const admin = await insertTestUser(pool, "root@example.com", "admin");
-    const post = (startsAt: unknown, code = "rock-fest-2026") =>
+    const post = (startsAt: unknown, eventCode = "rock-fest-2026") =>
       request(app)
         .post("/api/events")
         .set("Authorization", `Bearer ${admin.token}`)
-        .send(createEventPayload({ startsAt, code }));
+        .send(createEventPayload({ startsAt, eventCode }));
 
     // Before now, exactly now, unparseable values, and non-ISO-8601
     // instants (date-only, offset-less, natural language) are all rejected.
@@ -408,7 +408,7 @@ describe("POST /api/events", () => {
       .post("/api/events")
       .set("Authorization", `Bearer ${admin.token}`)
       .send(
-        createEventPayload({ code: "free-talk", pricePaise: 0, capacity: 0 }),
+        createEventPayload({ eventCode: "free-talk", pricePaise: 0, capacity: 0 }),
       );
     expect(free.status).toBe(201);
     expect(free.body.pricePaise).toBe(0);
@@ -419,30 +419,30 @@ describe("POST /api/events", () => {
   it("requires a well-formed EventCode", async () => {
     const admin = await insertTestUser(pool, "root@example.com", "admin");
 
-    for (const code of [
+    for (const eventCode of [
       "",
       "   ",
       "rock fest!",
       "rock/fest",
       "-rock",
-      "r".repeat(65),
+      "R".repeat(65),
       42,
       null,
     ]) {
       const res = await request(app)
         .post("/api/events")
         .set("Authorization", `Bearer ${admin.token}`)
-        .send(createEventPayload({ code }));
+        .send(createEventPayload({ eventCode }));
       expect(res.status).toBe(400);
-      expect(fieldNames(res.body)).toContain("code");
+      expect(fieldNames(res.body)).toContain("eventCode");
     }
     expect(await countEvents()).toBe(0);
 
-    for (const code of ["a", "rock_fest-2", "r".repeat(64)]) {
+    for (const eventCode of ["A", "ROCK_FEST-2", "R".repeat(64)]) {
       const res = await request(app)
         .post("/api/events")
         .set("Authorization", `Bearer ${admin.token}`)
-        .send(createEventPayload({ code }));
+        .send(createEventPayload({ eventCode }));
       expect(res.status).toBe(201);
     }
     expect(await countEvents()).toBe(3);
@@ -450,11 +450,11 @@ describe("POST /api/events", () => {
 
   it("rejects a duplicate normalised EventCode with 409 and creates no second event", async () => {
     const admin = await insertTestUser(pool, "root@example.com", "admin");
-    const post = (code: string) =>
+    const post = (eventCode: string) =>
       request(app)
         .post("/api/events")
         .set("Authorization", `Bearer ${admin.token}`)
-        .send(createEventPayload({ code }));
+        .send(createEventPayload({ eventCode }));
 
     await post("rock-fest-2026").expect(201);
 
@@ -464,8 +464,8 @@ describe("POST /api/events", () => {
       error: { code: "event_code_already_exists", message: expect.any(String) },
     });
 
-    // Case and surrounding-whitespace variants normalise to the same code.
-    const variant = await post("  ROCK-FEST-2026 ");
+    // Case and surrounding-whitespace variants normalise to the same eventCode.
+    const variant = await post("  Rock-Fest-2026 ");
     expect(variant.status).toBe(409);
     expect(variant.body.error.code).toBe("event_code_already_exists");
 
@@ -526,24 +526,24 @@ describe("GET /api/events", () => {
     const user = await insertTestUser(pool, "ada@example.com", "user");
 
     await insertEventFixture(pool, {
-      code: "past-gig",
+      eventCode: "PAST-GIG",
       startsAt: new Date("2026-12-12T11:00:00.000Z"),
     });
     await insertEventFixture(pool, {
-      code: "starting-now",
+      eventCode: "STARTING-NOW",
       startsAt: new Date(FAKE_NOW),
     });
     const firstTieId = await insertEventFixture(pool, {
-      code: "tie-one",
+      eventCode: "TIE-ONE",
       startsAt: new Date("2026-12-20T18:30:00.000Z"),
       capacity: 0,
     });
     await insertEventFixture(pool, {
-      code: "early-show",
+      eventCode: "EARLY-SHOW",
       startsAt: new Date("2026-12-15T18:30:00.000Z"),
     });
     const secondTieId = await insertEventFixture(pool, {
-      code: "tie-two",
+      eventCode: "TIE-TWO",
       startsAt: new Date("2026-12-20T18:30:00.000Z"),
     });
 
@@ -559,8 +559,8 @@ describe("GET /api/events", () => {
     expect(res.body.limit).toBe(20);
     expect(res.body.total).toBe(3);
 
-    const codes = (res.body.data as { code: string }[]).map((event) => event.code);
-    expect(codes[0]).toBe("early-show");
+    const codes = (res.body.data as { eventCode: string }[]).map((event) => event.eventCode);
+    expect(codes[0]).toBe("EARLY-SHOW");
 
     // Same-start events appear in ascending id order, whatever was inserted first.
     const tieIds = [firstTieId, secondTieId].sort();
@@ -570,8 +570,8 @@ describe("GET /api/events", () => {
     expect(returnedTieIds).toEqual(tieIds);
 
     // Sold-out upcoming events stay listed.
-    const soldOut = (res.body.data as { code: string; seatsAvailable: number }[]).find(
-      (event) => event.code === "tie-one",
+    const soldOut = (res.body.data as { eventCode: string; seatsAvailable: number }[]).find(
+      (event) => event.eventCode === "TIE-ONE",
     );
     expect(soldOut?.seatsAvailable).toBe(0);
 
@@ -583,35 +583,35 @@ describe("GET /api/events", () => {
 
   it("paginates deterministically with defaults page 1 and limit 20", async () => {
     const user = await insertTestUser(pool, "ada@example.com", "user");
-    for (const [index, code] of [
-      "show-a",
-      "show-b",
-      "show-c",
-      "show-d",
-      "show-e",
+    for (const [index, eventCode] of [
+      "SHOW-A",
+      "SHOW-B",
+      "SHOW-C",
+      "SHOW-D",
+      "SHOW-E",
     ].entries()) {
       await insertEventFixture(pool, {
-        code,
+        eventCode,
         startsAt: new Date(`2026-12-2${index}T18:30:00.000Z`),
       });
     }
 
     const page1 = await listAs(user.token, "?page=1&limit=2").expect(200);
     expect(page1.body).toMatchObject({ page: 1, limit: 2, total: 5 });
-    expect((page1.body.data as { code: string }[]).map((e) => e.code)).toEqual([
-      "show-a",
-      "show-b",
+    expect((page1.body.data as { eventCode: string }[]).map((e) => e.eventCode)).toEqual([
+      "SHOW-A",
+      "SHOW-B",
     ]);
 
     const page2 = await listAs(user.token, "?page=2&limit=2").expect(200);
-    expect((page2.body.data as { code: string }[]).map((e) => e.code)).toEqual([
-      "show-c",
-      "show-d",
+    expect((page2.body.data as { eventCode: string }[]).map((e) => e.eventCode)).toEqual([
+      "SHOW-C",
+      "SHOW-D",
     ]);
 
     const page3 = await listAs(user.token, "?page=3&limit=2").expect(200);
-    expect((page3.body.data as { code: string }[]).map((e) => e.code)).toEqual([
-      "show-e",
+    expect((page3.body.data as { eventCode: string }[]).map((e) => e.eventCode)).toEqual([
+      "SHOW-E",
     ]);
 
     const page4 = await listAs(user.token, "?page=4&limit=2").expect(200);
@@ -685,7 +685,7 @@ describe("GET /api/events/:id", () => {
 
   it("requires authentication", async () => {
     const id = await insertEventFixture(pool, {
-      code: "rock-fest-2026",
+      eventCode: "ROCK-FEST-2026",
       startsAt: new Date("2026-12-20T18:30:00.000Z"),
     });
 
@@ -697,7 +697,7 @@ describe("GET /api/events/:id", () => {
   it("returns the full representation for an upcoming event", async () => {
     const user = await insertTestUser(pool, "ada@example.com", "user");
     const id = await insertEventFixture(pool, {
-      code: "rock-fest-2026",
+      eventCode: "ROCK-FEST-2026",
       name: "Rock Fest",
       venue: "City Arena",
       category: "concert",
@@ -710,7 +710,7 @@ describe("GET /api/events/:id", () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
       id,
-      code: "rock-fest-2026",
+      eventCode: "ROCK-FEST-2026",
       name: "Rock Fest",
       venue: "City Arena",
       category: "concert",
@@ -726,19 +726,19 @@ describe("GET /api/events/:id", () => {
   it("returns started events too, for detail and edit use", async () => {
     const user = await insertTestUser(pool, "ada@example.com", "user");
     const id = await insertEventFixture(pool, {
-      code: "past-gig",
+      eventCode: "PAST-GIG",
       startsAt: new Date("2026-12-12T11:00:00.000Z"),
     });
 
     const res = await getAs(user.token, id);
     expect(res.status).toBe(200);
-    expect(res.body.code).toBe("past-gig");
+    expect(res.body.eventCode).toBe("PAST-GIG");
   });
 
   it("accepts an uppercase UUID id", async () => {
     const user = await insertTestUser(pool, "ada@example.com", "user");
     const id = await insertEventFixture(pool, {
-      code: "rock-fest-2026",
+      eventCode: "ROCK-FEST-2026",
       startsAt: new Date("2026-12-20T18:30:00.000Z"),
     });
 
