@@ -311,3 +311,32 @@ export function bookEvent(
     token,
   })
 }
+
+export interface BookingsPage {
+  data: Booking[]
+  page: number
+  limit: number
+  total: number
+}
+
+/** The caller's bookings newest-first, optionally filtered by status. */
+export function fetchMyBookings(
+  token: string,
+  status: BookingStatus | null,
+  page = 1,
+  limit = 20,
+): Promise<BookingsPage> {
+  const query = new URLSearchParams()
+  if (status !== null) query.set('status', status)
+  query.set('page', String(page))
+  query.set('limit', String(limit))
+  return apiRequest<BookingsPage>(`/api/bookings/me?${query.toString()}`, { token })
+}
+
+/** Cancel a whole confirmed booking; the server restores its seats. */
+export function cancelBooking(token: string, bookingId: string): Promise<Booking> {
+  return apiRequest<Booking>(`/api/bookings/${bookingId}/cancel`, {
+    method: 'POST',
+    token,
+  })
+}

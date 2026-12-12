@@ -264,14 +264,19 @@ const UUID_PATTERN =
 /**
  * Validate a route :id as a UUID before it reaches Postgres, so malformed
  * ids are a clean 400 instead of a database 22P02 surfacing as a 500.
+ * The label names the resource in the 400 message ("Event", "Booking").
  */
-export function parseEventId(value: unknown): string {
+export function parseUuidId(value: unknown, label: string): string {
   if (typeof value !== "string" || !UUID_PATTERN.test(value)) {
     throw validationError([
-      { field: "id", message: "Event id must be a valid UUID." },
+      { field: "id", message: `${label} id must be a valid UUID.` },
     ]);
   }
   return value;
+}
+
+export function parseEventId(value: unknown): string {
+  return parseUuidId(value, "Event");
 }
 
 const DEFAULT_PAGE = 1;
@@ -308,7 +313,7 @@ function parsePositiveCount(
  * whole number — including repeated params, which arrive as arrays — is
  * a 400 naming the offending field.
  */
-function collectPagination(
+export function collectPagination(
   query: Record<string, unknown>,
   issues: FieldIssue[],
 ): Pagination {

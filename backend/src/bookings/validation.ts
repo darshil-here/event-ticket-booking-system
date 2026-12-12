@@ -1,5 +1,11 @@
 import { ApiError } from "../errors.js";
-import { isRecord, type FieldIssue } from "../events/validation.js";
+import type { BookingStatus } from "../db/schema.js";
+import {
+  collectPagination,
+  isRecord,
+  parseUuidId,
+  type FieldIssue,
+} from "../events/validation.js";
 
 const BOOKING_FIELDS: ReadonlySet<string> = new Set(["tickets"]);
 
@@ -47,4 +53,53 @@ export function parseBookEventBody(body: unknown): BookEventInput {
   }
 
   return { tickets: tickets as number };
+}
+
+const BOOKING_STATUSES: readonly BookingStatus[] = ["confirmed", "cancelled"];
+
+export interface MyBookingsQuery {
+  status?: BookingStatus;
+  page: number;
+  limit: number;
+}
+
+/**
+ * Parse the My Bookings query: an optional single `status` of confirmed or
+ * cancelled plus the standard page/limit. Every problem is collected under
+ * one 400, mirroring the event search parsing; repeated params arrive as
+ * arrays and are a 400, never silently first-value-wins.
+ */
+export function parseMyBookingsQuery(
+  query: Record<string, unknown>,
+): MyBookingsQuery {
+  const issues: FieldIssue[] = [];
+
+  let status: BookingStatus | undefined;
+  if (query.status !== undefined) {
+    if (typeof query.status !== "string") {
+      issues.push({ field: "status", message: "Status must be a single value." });
+    } else if (
+      !(BOOKING_STATUSES as readonly string[]).includes(query.status)
+    ) {
+      issues.push({
+        field: "status",
+        message: "Status must be confirmed or cancelled.",
+      });
+    } else {
+      status = query.status as BookingStatus;
+    }
+  }
+
+  const { page, limit } = collectPagination(query, issues);
+
+  if (issues.length > 0) {
+    throw new ApiError(400, "validation_error", "Validation failed.", issues);
+  }
+
+  return { status, page, limit };
+}
+
+/** Validate a booking route :id as a UUID (see parseUuidId). */
+export function parseBookingId(value: unknown): string {
+  return parseUuidId(value, "Booking");
 }

@@ -19,6 +19,16 @@ function unauthorized(): ApiError {
   return new ApiError(401, "unauthorized", UNAUTHORIZED_MESSAGE);
 }
 
+/**
+ * The authenticated user's id for handlers that run after requireAuth, or
+ * the standard 401 when the middleware did not populate the request.
+ */
+export function currentUserId(req: AuthenticatedRequest): string {
+  const userId = req.user?.id;
+  if (!userId) throw unauthorized();
+  return userId;
+}
+
 export interface RequireAuthDeps {
   db: Db;
   jwtSecret: string;

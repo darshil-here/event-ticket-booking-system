@@ -64,6 +64,54 @@ async function insertEventFixture(pool: TestPool, fixture: EventFixture): Promis
 
 const UPCOMING = new Date("2026-12-20T18:30:00.000Z");
 
+async function seatsAvailableOf(pool: TestPool, eventId: string): Promise<number> {
+  const stored = await pool.query("SELECT seats_available FROM events WHERE id = $1", [
+    eventId,
+  ]);
+  return stored.rows[0].seats_available as number;
+}
+
+interface BookingFixture {
+  userId: string;
+  eventId: string;
+  tickets: number;
+  totalPricePaise: number;
+  status?: "confirmed" | "cancelled";
+  createdAt?: Date;
+}
+
+/** Insert a booking directly so createdAt ordering (including ties) is deterministic. */
+async function insertBookingFixture(
+  pool: TestPool,
+  fixture: BookingFixture,
+): Promise<string> {
+  const createdAt = fixture.createdAt ?? new Date("2026-12-10T10:00:00.000Z");
+  const stored = await pool.query(
+    `INSERT INTO bookings (user_id, event_id, tickets, total_price_paise, status, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $6)
+     RETURNING id`,
+    [
+      fixture.userId,
+      fixture.eventId,
+      fixture.tickets,
+      fixture.totalPricePaise,
+      fixture.status ?? "confirmed",
+      createdAt,
+    ],
+  );
+  return stored.rows[0].id as string;
+}
+
+async function bookingStatusOf(pool: TestPool, bookingId: string): Promise<string> {
+  const stored = await pool.query("SELECT status FROM bookings WHERE id = $1", [bookingId]);
+  return stored.rows[0].status as string;
+}
+
+function fieldNamesOf(body: unknown): string[] {
+  const details = (body as { error: { details?: { field: string }[] } }).error.details;
+  return (details ?? []).map((detail) => detail.field);
+}
+
 describe("POST /api/events/:id/book", () => {
   let app: TestApp;
   let pool: TestPool;
@@ -396,6 +444,467 @@ describe("POST /api/events/:id/book", () => {
     const row = invariant.rows[0];
     expect(row.seats_available).toBe(row.capacity - row.confirmed_tickets);
     expect(row.confirmed_tickets).toBe(3);
+  });
+});
+
+describe("GET /api/bookings/me", () => {
+  let app: TestApp;
+  let pool: TestPool;
+
+  beforeAll(async () => {
+    ({ app, pool } = createTestApp({ clock: fakeClock }));
+    await applyMigrations(pool);
+  });
+
+  beforeEach(async () => {
+    await truncateUsers(pool);
+    await truncateEvents(pool);
+  });
+
+  afterAll(async () => {
+    await pool.end();
+  });
+
+  function myBookingsAs(token: string | undefined, query = "") {
+    const req = request(app).get(`/api/bookings/me${query}`);
+    if (token !== undefined) req.set("Authorization", `Bearer ${token}`);
+    return req;
+  }
+
+  it("returns only the caller's bookings newest-first (id tie-break) with the embedded current event summary and snapshotted totals", async () => {
+    const ada = await insertTestUser(pool, "ada@example.com");
+    const grace = await insertTestUser(pool, "grace@example.com");
+    const eventId = await insertEventFixture(pool, {
+      eventCode: "ROCK-FEST",
+      startsAt: UPCOMING,
+      pricePaise: 150000,
+      capacity: 10,
+    });
+
+    const oldest = await insertBookingFixture(pool, {
+      userId: ada.id,
+      eventId,
+      tickets: 2,
+      totalPricePaise: 300000,
+      createdAt: new Date("2026-12-10T10:00:00.000Z"),
+    });
+    // Another user's newer booking must never appear in Ada's history.
+    await insertBookingFixture(pool, {
+      userId: grace.id,
+      eventId,
+      tickets: 1,
+      totalPricePaise: 150000,
+      createdAt: new Date("2026-12-11T12:00:00.000Z"),
+    });
+    const tieCancelled = await insertBookingFixture(pool, {
+      userId: ada.id,
+      eventId,
+      tickets: 1,
+      totalPricePaise: 99900,
+      status: "cancelled",
+      createdAt: new Date("2026-12-11T09:00:00.000Z"),
+    });
+    const tieConfirmed = await insertBookingFixture(pool, {
+      userId: ada.id,
+      eventId,
+      tickets: 4,
+      totalPricePaise: 600000,
+      createdAt: new Date("2026-12-11T09:00:00.000Z"),
+    });
+
+    // The embedded summary shows the event's current price, while each
+    // booking keeps the total snapshotted when it was made.
+    await pool.query("UPDATE events SET price_paise = 111100 WHERE id = $1", [eventId]);
+
+    const res = await myBookingsAs(ada.token);
+    expect(res.status).toBe(200);
+    expect(Object.keys(res.body).sort()).toEqual(["data", "limit", "page", "total"]);
+    expect(res.body.page).toBe(1);
+    expect(res.body.limit).toBe(20);
+    expect(res.body.total).toBe(3);
+
+    const tieBreakDesc = [tieCancelled, tieConfirmed].sort().reverse();
+    expect(res.body.data.map((booking: { id: string }) => booking.id)).toEqual([
+      ...tieBreakDesc,
+      oldest,
+    ]);
+
+    const snapshot = res.body.data.find(
+      (booking: { id: string }) => booking.id === tieCancelled,
+    );
+    expect(Object.keys(snapshot).sort()).toEqual([
+      "createdAt",
+      "event",
+      "eventId",
+      "id",
+      "status",
+      "tickets",
+      "totalPricePaise",
+      "updatedAt",
+      "userId",
+    ]);
+    expect(snapshot).toMatchObject({
+      userId: ada.id,
+      eventId,
+      tickets: 1,
+      totalPricePaise: 99900,
+      status: "cancelled",
+    });
+    expect(Object.keys(snapshot.event).sort()).toEqual([
+      "category",
+      "eventCode",
+      "id",
+      "name",
+      "pricePaise",
+      "startsAt",
+      "venue",
+    ]);
+    expect(snapshot.event).toMatchObject({
+      id: eventId,
+      eventCode: "ROCK-FEST",
+      pricePaise: 111100,
+      startsAt: "2026-12-20T18:30:00.000Z",
+    });
+    expect(Number.isNaN(Date.parse(snapshot.createdAt))).toBe(false);
+    expect(Number.isNaN(Date.parse(snapshot.updatedAt))).toBe(false);
+  });
+
+  it("filters by status=confirmed|cancelled and returns everything without the filter", async () => {
+    const ada = await insertTestUser(pool, "ada@example.com");
+    const eventId = await insertEventFixture(pool, {
+      eventCode: "ROCK-FEST",
+      startsAt: UPCOMING,
+    });
+    await insertBookingFixture(pool, {
+      userId: ada.id,
+      eventId,
+      tickets: 1,
+      totalPricePaise: 150000,
+      status: "confirmed",
+      createdAt: new Date("2026-12-10T10:00:00.000Z"),
+    });
+    const cancelledId = await insertBookingFixture(pool, {
+      userId: ada.id,
+      eventId,
+      tickets: 2,
+      totalPricePaise: 300000,
+      status: "cancelled",
+      createdAt: new Date("2026-12-11T10:00:00.000Z"),
+    });
+
+    const all = await myBookingsAs(ada.token).expect(200);
+    expect(all.body.total).toBe(2);
+
+    const confirmed = await myBookingsAs(ada.token, "?status=confirmed").expect(200);
+    expect(confirmed.body.total).toBe(1);
+    expect(confirmed.body.data).toHaveLength(1);
+    expect(confirmed.body.data[0].status).toBe("confirmed");
+
+    const cancelled = await myBookingsAs(ada.token, "?status=cancelled").expect(200);
+    expect(cancelled.body.total).toBe(1);
+    expect(cancelled.body.data.map((booking: { id: string }) => booking.id)).toEqual([
+      cancelledId,
+    ]);
+  });
+
+  it("paginates in the standard list envelope", async () => {
+    const ada = await insertTestUser(pool, "ada@example.com");
+    const eventId = await insertEventFixture(pool, {
+      eventCode: "ROCK-FEST",
+      startsAt: UPCOMING,
+    });
+    const ids: string[] = [];
+    for (const day of [9, 10, 11]) {
+      ids.push(
+        await insertBookingFixture(pool, {
+          userId: ada.id,
+          eventId,
+          tickets: 1,
+          totalPricePaise: 150000,
+          createdAt: new Date(`2026-12-${String(day).padStart(2, "0")}T10:00:00.000Z`),
+        }),
+      );
+    }
+
+    const page1 = await myBookingsAs(ada.token, "?page=1&limit=2").expect(200);
+    expect(page1.body).toMatchObject({ page: 1, limit: 2, total: 3 });
+    expect(page1.body.data.map((booking: { id: string }) => booking.id)).toEqual([
+      ids[2],
+      ids[1],
+    ]);
+
+    const page2 = await myBookingsAs(ada.token, "?page=2&limit=2").expect(200);
+    expect(page2.body).toMatchObject({ page: 2, limit: 2, total: 3 });
+    expect(page2.body.data.map((booking: { id: string }) => booking.id)).toEqual([ids[0]]);
+  });
+
+  it("returns 400 for invalid status values and invalid pagination", async () => {
+    const ada = await insertTestUser(pool, "ada@example.com");
+
+    const badStatuses = [
+      "?status=pending",
+      "?status=CONFIRMED",
+      "?status=",
+      "?status=confirmed&status=cancelled",
+    ];
+    for (const query of badStatuses) {
+      const res = await myBookingsAs(ada.token, query);
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("validation_error");
+      expect(fieldNamesOf(res.body)).toContain("status");
+    }
+
+    const badPagination: [string, string][] = [
+      ["?page=0", "page"],
+      ["?page=abc", "page"],
+      ["?limit=0", "limit"],
+      ["?limit=101", "limit"],
+    ];
+    for (const [query, field] of badPagination) {
+      const res = await myBookingsAs(ada.token, query);
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("validation_error");
+      expect(fieldNamesOf(res.body)).toContain(field);
+    }
+  });
+
+  it("requires authentication and returns an empty envelope when the caller has no bookings", async () => {
+    const ada = await insertTestUser(pool, "ada@example.com");
+
+    const anonymous = await myBookingsAs(undefined);
+    expect(anonymous.status).toBe(401);
+    expect(anonymous.body.error.code).toBe("unauthorized");
+
+    const garbage = await myBookingsAs("garbage");
+    expect(garbage.status).toBe(401);
+    expect(garbage.body.error.code).toBe("unauthorized");
+
+    const empty = await myBookingsAs(ada.token).expect(200);
+    expect(empty.body).toEqual({ data: [], page: 1, limit: 20, total: 0 });
+  });
+});
+
+describe("POST /api/bookings/:id/cancel", () => {
+  let app: TestApp;
+  let pool: TestPool;
+
+  beforeAll(async () => {
+    ({ app, pool } = createTestApp({ clock: fakeClock }));
+    await applyMigrations(pool);
+  });
+
+  beforeEach(async () => {
+    await truncateUsers(pool);
+    await truncateEvents(pool);
+  });
+
+  afterAll(async () => {
+    await pool.end();
+  });
+
+  function cancelAs(token: string | undefined, bookingId: string) {
+    const req = request(app).post(`/api/bookings/${bookingId}/cancel`);
+    if (token !== undefined) req.set("Authorization", `Bearer ${token}`);
+    return req;
+  }
+
+  /** Book through the public API so SeatsAvailable is moved transactionally. */
+  async function bookViaApi(token: string, eventId: string, tickets: number): Promise<string> {
+    const res = await request(app)
+      .post(`/api/events/${eventId}/book`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ tickets })
+      .expect(201);
+    return res.body.id as string;
+  }
+
+  it("cancels a confirmed booking, restores exactly its seats once, and keeps it visible as cancelled", async () => {
+    const ada = await insertTestUser(pool, "ada@example.com");
+    const eventId = await insertEventFixture(pool, {
+      eventCode: "ROCK-FEST",
+      startsAt: UPCOMING,
+      pricePaise: 150000,
+      capacity: 10,
+    });
+    const bookingId = await bookViaApi(ada.token, eventId, 3);
+    expect(await seatsAvailableOf(pool, eventId)).toBe(7);
+
+    const res = await cancelAs(ada.token, bookingId);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      id: bookingId,
+      userId: ada.id,
+      eventId,
+      tickets: 3,
+      totalPricePaise: 450000,
+      status: "cancelled",
+    });
+    expect(res.body.event).toMatchObject({
+      id: eventId,
+      eventCode: "ROCK-FEST",
+      pricePaise: 150000,
+    });
+
+    expect(await seatsAvailableOf(pool, eventId)).toBe(10);
+    expect(await bookingStatusOf(pool, bookingId)).toBe("cancelled");
+
+    const history = await request(app)
+      .get("/api/bookings/me?status=cancelled")
+      .set("Authorization", `Bearer ${ada.token}`)
+      .expect(200);
+    expect(history.body.data.map((booking: { id: string }) => booking.id)).toEqual([
+      bookingId,
+    ]);
+  });
+
+  it("requires authentication and changes nothing without it", async () => {
+    const ada = await insertTestUser(pool, "ada@example.com");
+    const eventId = await insertEventFixture(pool, {
+      eventCode: "ROCK-FEST",
+      startsAt: UPCOMING,
+      capacity: 10,
+    });
+    const bookingId = await bookViaApi(ada.token, eventId, 2);
+
+    const anonymous = await cancelAs(undefined, bookingId);
+    expect(anonymous.status).toBe(401);
+    expect(anonymous.body.error.code).toBe("unauthorized");
+
+    const garbage = await cancelAs("garbage", bookingId);
+    expect(garbage.status).toBe(401);
+    expect(garbage.body.error.code).toBe("unauthorized");
+
+    expect(await bookingStatusOf(pool, bookingId)).toBe("confirmed");
+    expect(await seatsAvailableOf(pool, eventId)).toBe(8);
+  });
+
+  it("returns 404 for a well-formed but unknown booking id and 400 (never 500) for malformed ids", async () => {
+    const ada = await insertTestUser(pool, "ada@example.com");
+
+    const unknown = await cancelAs(ada.token, "11111111-1111-4111-8111-111111111111");
+    expect(unknown.status).toBe(404);
+    expect(unknown.body).toEqual({
+      error: { code: "not_found", message: expect.any(String) },
+    });
+
+    for (const id of ["not-a-uuid", "123"]) {
+      const res = await cancelAs(ada.token, id);
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("validation_error");
+      expect(fieldNamesOf(res.body)).toContain("id");
+    }
+  });
+
+  it("rejects cancelling another user's booking with 403 and no change", async () => {
+    const ada = await insertTestUser(pool, "ada@example.com");
+    const grace = await insertTestUser(pool, "grace@example.com");
+    const eventId = await insertEventFixture(pool, {
+      eventCode: "ROCK-FEST",
+      startsAt: UPCOMING,
+      capacity: 10,
+    });
+    const bookingId = await bookViaApi(ada.token, eventId, 2);
+
+    const res = await cancelAs(grace.token, bookingId);
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({
+      error: { code: "forbidden", message: expect.any(String) },
+    });
+
+    expect(await bookingStatusOf(pool, bookingId)).toBe("confirmed");
+    expect(await seatsAvailableOf(pool, eventId)).toBe(8);
+  });
+
+  it("rejects a second cancellation with 409 booking_already_cancelled and restores seats exactly once", async () => {
+    const ada = await insertTestUser(pool, "ada@example.com");
+    const eventId = await insertEventFixture(pool, {
+      eventCode: "ROCK-FEST",
+      startsAt: UPCOMING,
+      capacity: 10,
+    });
+    const bookingId = await bookViaApi(ada.token, eventId, 3);
+
+    await cancelAs(ada.token, bookingId).expect(200);
+    expect(await seatsAvailableOf(pool, eventId)).toBe(10);
+
+    const second = await cancelAs(ada.token, bookingId);
+    expect(second.status).toBe(409);
+    expect(second.body).toEqual({
+      error: { code: "booking_already_cancelled", message: expect.any(String) },
+    });
+
+    expect(await bookingStatusOf(pool, bookingId)).toBe("cancelled");
+    expect(await seatsAvailableOf(pool, eventId)).toBe(10);
+  });
+
+  it.each([
+    ["before now", new Date("2026-12-12T11:59:59.999Z")],
+    ["exactly now", new Date(FAKE_NOW)],
+  ])("rejects cancelling a booking for an already-started event (%s) with 409 and rolls back", async (_label, startsAt) => {
+    const ada = await insertTestUser(pool, "ada@example.com");
+    const eventId = await insertEventFixture(pool, {
+      eventCode: "STARTED-GIG",
+      startsAt,
+      capacity: 10,
+      seatsAvailable: 7,
+    });
+    const bookingId = await insertBookingFixture(pool, {
+      userId: ada.id,
+      eventId,
+      tickets: 3,
+      totalPricePaise: 450000,
+      status: "confirmed",
+    });
+
+    const res = await cancelAs(ada.token, bookingId);
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({
+      error: { code: "event_already_started", message: expect.any(String) },
+    });
+
+    // The conditional cancel rolled back with the failed seat restore:
+    // the booking is still confirmed and SeatsAvailable is untouched.
+    expect(await bookingStatusOf(pool, bookingId)).toBe("confirmed");
+    expect(await seatsAvailableOf(pool, eventId)).toBe(7);
+  });
+
+  it("yields exactly one success and one restoration under a parallel double-cancel race (real database)", async () => {
+    const ada = await insertTestUser(pool, "ada@example.com");
+    const eventId = await insertEventFixture(pool, {
+      eventCode: "RACE-GIG",
+      startsAt: UPCOMING,
+      pricePaise: 1000,
+      capacity: 10,
+    });
+    const bookingId = await bookViaApi(ada.token, eventId, 3);
+    expect(await seatsAvailableOf(pool, eventId)).toBe(7);
+
+    const results = await Promise.all(
+      Array.from({ length: 10 }, () => cancelAs(ada.token, bookingId)),
+    );
+
+    const successes = results.filter((res) => res.status === 200);
+    const conflicts = results.filter((res) => res.status === 409);
+    expect(successes).toHaveLength(1);
+    expect(conflicts).toHaveLength(9);
+    for (const conflict of conflicts) {
+      expect(conflict.body.error.code).toBe("booking_already_cancelled");
+    }
+
+    expect(await bookingStatusOf(pool, bookingId)).toBe("cancelled");
+    expect(await seatsAvailableOf(pool, eventId)).toBe(10);
+
+    const invariant = await pool.query(
+      `SELECT e.capacity, e.seats_available,
+              COALESCE(SUM(b.tickets), 0)::int AS confirmed_tickets
+       FROM events e
+       LEFT JOIN bookings b ON b.event_id = e.id AND b.status = 'confirmed'
+       WHERE e.id = $1
+       GROUP BY e.id, e.capacity, e.seats_available`,
+      [eventId],
+    );
+    const row = invariant.rows[0];
+    expect(row.seats_available).toBe(row.capacity - row.confirmed_tickets);
   });
 });
 

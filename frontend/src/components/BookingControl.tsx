@@ -7,6 +7,7 @@ import {
   type EventItem,
   type FieldIssue,
 } from '../api/client'
+import { MY_BOOKINGS_QUERY_KEY } from '../api/useMyBookings'
 import { useAuth } from '../auth/auth-context'
 import { formatPricePaise } from '../format'
 import { ErrorAlert } from './ErrorAlert'
@@ -41,7 +42,11 @@ export function BookingControl({ event }: { event: EventItem }) {
   const bookingMutation = useMutation({
     mutationFn: (tickets: number) => bookEvent(token as string, event.id, tickets),
     onSuccess: () => {
+      // A new booking changes both the event's SeatsAvailable and the
+      // caller's booking history, so both server-state prefixes refresh
+      // from the server (no optimistic updates).
       void queryClient.invalidateQueries({ queryKey: ['events'] })
+      void queryClient.invalidateQueries({ queryKey: MY_BOOKINGS_QUERY_KEY })
     },
   })
 
