@@ -3,7 +3,7 @@ import jwt from "jsonwebtoken";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import * as schema from "../db/schema.js";
-import { users, type UserRole } from "../db/schema.js";
+import { events, users, type EventCategory, type UserRole } from "../db/schema.js";
 import { createTestApp, TEST_JWT_SECRET } from "./helpers/testApp.js";
 import { applyMigrations, truncateEvents, truncateUsers } from "./helpers/testDb.js";
 
@@ -412,5 +412,208 @@ describe("POST /api/events", () => {
     const [a, b] = await Promise.all([post(), post()]);
     expect([a.status, b.status].sort()).toEqual([201, 409]);
     expect(await countEvents()).toBe(1);
+  });
+});
+
+describe("GET /api/events", () => {
+  let app: TestApp;
+  let pool: TestPool;
+
+  beforeAll(async () => {
+    ({ app, pool } = createTestApp({ clock: fakeClock }));
+    await applyMigrations(pool);
+  });
+
+  beforeEach(async () => {
+    await truncateUsers(pool);
+    await truncateEvents(pool);
+  });
+
+  afterAll(async () => {
+    await pool.end();
+  });
+
+  interface EventFixture {
+    code: string;
+    name?: string;
+    venue?: string;
+    category?: EventCategory;
+    startsAt: Date;
+    pricePaise?: number;
+    capacity?: number;
+    seatsAvailable?: number;
+  }
+
+  async function insertEventFixture(fixture: EventFixture): Promise<string> {
+    const capacity = fixture.capacity ?? 10;
+    const db = drizzle(pool, { schema });
+    const [row] = await db
+      .insert(events)
+      .values({
+        code: fixture.code,
+        name: fixture.name ?? `Event ${fixture.code}`,
+        venue: fixture.venue ?? "City Arena",
+        category: fixture.category ?? "concert",
+        startsAt: fixture.startsAt,
+        pricePaise: fixture.pricePaise ?? 150000,
+        capacity,
+        seatsAvailable: fixture.seatsAvailable ?? capacity,
+      })
+      .returning();
+    return (row as { id: string }).id;
+  }
+
+  function listAs(token: string, query = "") {
+    return request(app)
+      .get(`/api/events${query}`)
+      .set("Authorization", `Bearer ${token}`);
+  }
+
+  it("requires authentication", async () => {
+    const anonymous = await request(app).get("/api/events");
+    expect(anonymous.status).toBe(401);
+    expect(anonymous.body.error.code).toBe("unauthorized");
+
+    const garbage = await request(app)
+      .get("/api/events")
+      .set("Authorization", "Bearer garbage");
+    expect(garbage.status).toBe(401);
+    expect(garbage.body.error.code).toBe("unauthorized");
+  });
+
+  it("returns only upcoming events sorted by startsAt with a deterministic tie-break", async () => {
+    const user = await insertTestUser(pool, "ada@example.com", "user");
+
+    await insertEventFixture({
+      code: "past-gig",
+      startsAt: new Date("2026-12-12T11:00:00.000Z"),
+    });
+    await insertEventFixture({
+      code: "starting-now",
+      startsAt: new Date(FAKE_NOW),
+    });
+    const firstTieId = await insertEventFixture({
+      code: "tie-one",
+      startsAt: new Date("2026-12-20T18:30:00.000Z"),
+      capacity: 0,
+    });
+    await insertEventFixture({
+      code: "early-show",
+      startsAt: new Date("2026-12-15T18:30:00.000Z"),
+    });
+    const secondTieId = await insertEventFixture({
+      code: "tie-two",
+      startsAt: new Date("2026-12-20T18:30:00.000Z"),
+    });
+
+    const res = await listAs(user.token);
+    expect(res.status).toBe(200);
+    expect(Object.keys(res.body).sort()).toEqual([
+      "data",
+      "limit",
+      "page",
+      "total",
+    ]);
+    expect(res.body.page).toBe(1);
+    expect(res.body.limit).toBe(20);
+    expect(res.body.total).toBe(3);
+
+    const codes = (res.body.data as { code: string }[]).map((event) => event.code);
+    expect(codes[0]).toBe("early-show");
+
+    // Same-start events appear in ascending id order, whatever was inserted first.
+    const tieIds = [firstTieId, secondTieId].sort();
+    const returnedTieIds = (res.body.data as { id: string }[])
+      .filter((event) => event.id === firstTieId || event.id === secondTieId)
+      .map((event) => event.id);
+    expect(returnedTieIds).toEqual(tieIds);
+
+    // Sold-out upcoming events stay listed.
+    const soldOut = (res.body.data as { code: string; seatsAvailable: number }[]).find(
+      (event) => event.code === "tie-one",
+    );
+    expect(soldOut?.seatsAvailable).toBe(0);
+
+    const startsAtValues = (res.body.data as { startsAt: string }[]).map(
+      (event) => Date.parse(event.startsAt),
+    );
+    expect(startsAtValues).toEqual([...startsAtValues].sort((a, b) => a - b));
+  });
+
+  it("paginates deterministically with defaults page 1 and limit 20", async () => {
+    const user = await insertTestUser(pool, "ada@example.com", "user");
+    for (const [index, code] of [
+      "show-a",
+      "show-b",
+      "show-c",
+      "show-d",
+      "show-e",
+    ].entries()) {
+      await insertEventFixture({
+        code,
+        startsAt: new Date(`2026-12-2${index}T18:30:00.000Z`),
+      });
+    }
+
+    const page1 = await listAs(user.token, "?page=1&limit=2").expect(200);
+    expect(page1.body).toMatchObject({ page: 1, limit: 2, total: 5 });
+    expect((page1.body.data as { code: string }[]).map((e) => e.code)).toEqual([
+      "show-a",
+      "show-b",
+    ]);
+
+    const page2 = await listAs(user.token, "?page=2&limit=2").expect(200);
+    expect((page2.body.data as { code: string }[]).map((e) => e.code)).toEqual([
+      "show-c",
+      "show-d",
+    ]);
+
+    const page3 = await listAs(user.token, "?page=3&limit=2").expect(200);
+    expect((page3.body.data as { code: string }[]).map((e) => e.code)).toEqual([
+      "show-e",
+    ]);
+
+    const page4 = await listAs(user.token, "?page=4&limit=2").expect(200);
+    expect(page4.body.data).toEqual([]);
+    expect(page4.body.total).toBe(5);
+
+    const defaults = await listAs(user.token).expect(200);
+    expect(defaults.body).toMatchObject({ page: 1, limit: 20, total: 5 });
+    expect(defaults.body.data).toHaveLength(5);
+
+    const maxLimit = await listAs(user.token, "?limit=100").expect(200);
+    expect(maxLimit.body.limit).toBe(100);
+  });
+
+  it.each([
+    ["page=0", "page"],
+    ["page=-1", "page"],
+    ["page=abc", "page"],
+    ["page=1.5", "page"],
+    ["page=", "page"],
+    ["page=9999999999999999999", "page"],
+    ["limit=0", "limit"],
+    ["limit=-5", "limit"],
+    ["limit=abc", "limit"],
+    ["limit=2.5", "limit"],
+    ["limit=101", "limit"],
+  ])("rejects invalid pagination ?%s with 400", async (query, field) => {
+    const user = await insertTestUser(pool, "ada@example.com", "user");
+
+    const res = await listAs(user.token, `?${query}`);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("validation_error");
+    const fields = (
+      res.body.error.details as { field: string }[] | undefined
+    )?.map((detail) => detail.field);
+    expect(fields).toContain(field);
+  });
+
+  it("rejects repeated pagination parameters with 400", async () => {
+    const user = await insertTestUser(pool, "ada@example.com", "user");
+
+    const res = await listAs(user.token, "?page=1&page=2");
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("validation_error");
   });
 });
