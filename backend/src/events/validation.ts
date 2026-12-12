@@ -1,0 +1,305 @@
+import { ApiError } from "../errors.js";
+import type { EventCategory } from "../db/schema.js";
+
+export interface FieldIssue {
+  field: string;
+  message: string;
+}
+
+const CATEGORIES: readonly EventCategory[] = [
+  "concert",
+  "conference",
+  "sports",
+  "theatre",
+  "other",
+];
+
+const EVENT_FIELDS: ReadonlySet<string> = new Set([
+  "eventCode",
+  "name",
+  "venue",
+  "category",
+  "startsAt",
+  "pricePaise",
+  "capacity",
+]);
+
+const NAME_MAX_LENGTH = 200;
+const VENUE_MAX_LENGTH = 200;
+const EVENT_CODE_MAX_LENGTH = 64;
+const EVENT_CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]*$/;
+const INT4_MAX = 2147483647;
+// ISO-8601 instant with an explicit zone: YYYY-MM-DDTHH:mm[:ss[.sss]](Z|±HH:mm).
+const ISO_INSTANT_PATTERN =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+
+function validationError(issues: FieldIssue[]): ApiError {
+  return new ApiError(400, "validation_error", "Validation failed.", issues);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/** Normalise an EventCode for storage and lookup: trim, then uppercase. */
+export function normalizeEventCode(eventCode: string): string {
+  return eventCode.trim().toUpperCase();
+}
+
+export interface CreateEventInput {
+  eventCode: string;
+  name: string;
+  venue: string;
+  category: EventCategory;
+  startsAt: Date;
+  pricePaise: number;
+  capacity: number;
+}
+
+export interface ParseCreateEventBodyOptions {
+  /** Current instant from the injected clock; startsAt must be after it. */
+  now: Date;
+}
+
+/**
+ * Strictly parse an event-creation payload: exactly the event fields,
+ * strings trimmed or normalised, every problem collected under one 400.
+ */
+export function parseCreateEventBody(
+  body: unknown,
+  { now }: ParseCreateEventBodyOptions,
+): CreateEventInput {
+  if (!isRecord(body)) {
+    throw validationError([
+      { field: "body", message: "Request body must be a JSON object." },
+    ]);
+  }
+
+  const issues: FieldIssue[] = [];
+
+  for (const key of Object.keys(body)) {
+    if (!EVENT_FIELDS.has(key)) {
+      issues.push({ field: key, message: "Unknown field." });
+    }
+  }
+
+  let eventCode: string | undefined;
+  if (typeof body.eventCode !== "string") {
+    issues.push({ field: "eventCode", message: "Event code is required." });
+  } else {
+    const normalized = normalizeEventCode(body.eventCode);
+    if (
+      normalized.length === 0 ||
+      normalized.length > EVENT_CODE_MAX_LENGTH ||
+      !EVENT_CODE_PATTERN.test(normalized)
+    ) {
+      issues.push({
+        field: "eventCode",
+        message:
+          "Event code must be 1-64 characters of letters, digits, hyphens, or underscores, starting with a letter or digit.",
+      });
+    } else {
+      eventCode = normalized;
+    }
+  }
+
+  let name: string | undefined;
+  if (typeof body.name !== "string") {
+    issues.push({ field: "name", message: "Name is required." });
+  } else {
+    const trimmed = body.name.trim();
+    if (trimmed.length === 0) {
+      issues.push({ field: "name", message: "Name must not be empty." });
+    } else if (trimmed.length > NAME_MAX_LENGTH) {
+      issues.push({
+        field: "name",
+        message: `Name must be at most ${NAME_MAX_LENGTH} characters.`,
+      });
+    } else {
+      name = trimmed;
+    }
+  }
+
+  let venue: string | undefined;
+  if (typeof body.venue !== "string") {
+    issues.push({ field: "venue", message: "Venue is required." });
+  } else {
+    const trimmed = body.venue.trim();
+    if (trimmed.length === 0) {
+      issues.push({ field: "venue", message: "Venue must not be empty." });
+    } else if (trimmed.length > VENUE_MAX_LENGTH) {
+      issues.push({
+        field: "venue",
+        message: `Venue must be at most ${VENUE_MAX_LENGTH} characters.`,
+      });
+    } else {
+      venue = trimmed;
+    }
+  }
+
+  let category: EventCategory | undefined;
+  if (typeof body.category !== "string") {
+    issues.push({ field: "category", message: "Category is required." });
+  } else if (!(CATEGORIES as readonly string[]).includes(body.category)) {
+    issues.push({
+      field: "category",
+      message: `Category must be one of: ${CATEGORIES.join(", ")}.`,
+    });
+  } else {
+    category = body.category as EventCategory;
+  }
+
+  let startsAt: Date | undefined;
+  if (typeof body.startsAt !== "string") {
+    issues.push({ field: "startsAt", message: "Start time is required." });
+  } else {
+    const value = body.startsAt.trim();
+    const parsed = ISO_INSTANT_PATTERN.test(value)
+      ? new Date(value)
+      : new Date(Number.NaN);
+    if (Number.isNaN(parsed.getTime())) {
+      issues.push({
+        field: "startsAt",
+        message: "Start time must be an ISO 8601 date and time with a timezone.",
+      });
+    } else if (parsed.getTime() <= now.getTime()) {
+      issues.push({
+        field: "startsAt",
+        message: "Start time must be in the future.",
+      });
+    } else {
+      startsAt = parsed;
+    }
+  }
+
+  let pricePaise: number | undefined;
+  if (typeof body.pricePaise !== "number" || !Number.isInteger(body.pricePaise)) {
+    issues.push({
+      field: "pricePaise",
+      message: "Price must be a whole number of paise.",
+    });
+  } else if (body.pricePaise < 0 || body.pricePaise > INT4_MAX) {
+    issues.push({
+      field: "pricePaise",
+      message: `Price must be between 0 and ${INT4_MAX} paise.`,
+    });
+  } else {
+    pricePaise = body.pricePaise;
+  }
+
+  let capacity: number | undefined;
+  if (typeof body.capacity !== "number" || !Number.isInteger(body.capacity)) {
+    issues.push({
+      field: "capacity",
+      message: "Capacity must be a whole number.",
+    });
+  } else if (body.capacity < 0 || body.capacity > INT4_MAX) {
+    issues.push({
+      field: "capacity",
+      message: `Capacity must be between 0 and ${INT4_MAX}.`,
+    });
+  } else {
+    capacity = body.capacity;
+  }
+
+  if (issues.length > 0) {
+    throw validationError(issues);
+  }
+
+  return {
+    eventCode: eventCode as string,
+    name: name as string,
+    venue: venue as string,
+    category: category as EventCategory,
+    startsAt: startsAt as Date,
+    pricePaise: pricePaise as number,
+    capacity: capacity as number,
+  };
+}
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Validate a route :id as a UUID before it reaches Postgres, so malformed
+ * ids are a clean 400 instead of a database 22P02 surfacing as a 500.
+ */
+export function parseEventId(value: unknown): string {
+  if (typeof value !== "string" || !UUID_PATTERN.test(value)) {
+    throw validationError([
+      { field: "id", message: "Event id must be a valid UUID." },
+    ]);
+  }
+  return value;
+}
+
+const DEFAULT_PAGE = 1;
+const DEFAULT_LIMIT = 20;
+const MAX_LIMIT = 100;
+
+export interface Pagination {
+  page: number;
+  limit: number;
+}
+
+function parsePositiveCount(
+  value: unknown,
+  field: "page" | "limit",
+  message: string,
+  issues: FieldIssue[],
+): number | undefined {
+  if (typeof value !== "string" || !/^\d+$/.test(value)) {
+    issues.push({ field, message });
+    return undefined;
+  }
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+    issues.push({ field, message });
+    return undefined;
+  }
+  return parsed;
+}
+
+/**
+ * Parse page/limit query params (defaults 1/20, limit at most 100).
+ * Anything present but not a positive whole number — including repeated
+ * params, which arrive as arrays — is a 400 naming the offending field.
+ */
+export function parsePagination(query: Record<string, unknown>): Pagination {
+  const issues: FieldIssue[] = [];
+
+  let page = DEFAULT_PAGE;
+  if (query.page !== undefined) {
+    page =
+      parsePositiveCount(
+        query.page,
+        "page",
+        "Page must be a positive whole number.",
+        issues,
+      ) ?? page;
+  }
+
+  let limit = DEFAULT_LIMIT;
+  if (query.limit !== undefined) {
+    const parsedLimit = parsePositiveCount(
+      query.limit,
+      "limit",
+      `Limit must be a whole number between 1 and ${MAX_LIMIT}.`,
+      issues,
+    );
+    if (parsedLimit !== undefined && parsedLimit > MAX_LIMIT) {
+      issues.push({
+        field: "limit",
+        message: `Limit must be a whole number between 1 and ${MAX_LIMIT}.`,
+      });
+    } else if (parsedLimit !== undefined) {
+      limit = parsedLimit;
+    }
+  }
+
+  if (issues.length > 0) {
+    throw validationError(issues);
+  }
+
+  return { page, limit };
+}

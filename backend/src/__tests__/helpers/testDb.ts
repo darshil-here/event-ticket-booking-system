@@ -29,6 +29,10 @@ export async function truncateUsers(pool: Pool): Promise<void> {
   await pool.query("TRUNCATE TABLE users CASCADE");
 }
 
+export async function truncateEvents(pool: Pool): Promise<void> {
+  await pool.query("TRUNCATE TABLE events CASCADE");
+}
+
 export async function applyMigrations(pool: Pool): Promise<void> {
   const db = drizzle(pool);
   const migrationsFolder = fileURLToPath(new URL("../../../drizzle", import.meta.url));

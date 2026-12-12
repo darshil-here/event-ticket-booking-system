@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   ApiError,
   apiRequest,
+  createEvent,
+  fetchEvent,
+  fetchEvents,
   login,
   register,
   setUnauthorizedHandler,
@@ -83,6 +86,74 @@ describe('api client', () => {
 
     expect(result).toEqual(regularUser)
     const init = fetchMock.mock.calls[0]?.[1] as RequestInit
+    expect(new Headers(init.headers).get('Authorization')).toBe('Bearer token-123')
+  })
+})
+
+describe('events api client', () => {
+  afterEach(() => {
+    setUnauthorizedHandler(null)
+    vi.unstubAllGlobals()
+  })
+
+  const sampleEvent = {
+    id: '11111111-1111-4111-8111-111111111111',
+    eventCode: 'ROCK-FEST-2026',
+    name: 'Rock Fest',
+    venue: 'City Arena',
+    category: 'concert',
+    startsAt: '2026-12-20T18:30:00.000Z',
+    pricePaise: 150000,
+    capacity: 100,
+    seatsAvailable: 100,
+    createdAt: '2026-12-12T00:00:00.000Z',
+    updatedAt: '2026-12-12T00:00:00.000Z',
+  }
+
+  it('fetchEvents requests the paginated list with the bearer token', async () => {
+    const fetchMock = mockApiFetch(() => ({
+      status: 200,
+      body: { data: [sampleEvent], page: 2, limit: 20, total: 1 },
+    }))
+
+    const result = await fetchEvents('token-123', 2)
+
+    expect(result).toEqual({ data: [sampleEvent], page: 2, limit: 20, total: 1 })
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('http://localhost:3000/api/events?page=2&limit=20')
+    expect(new Headers(init.headers).get('Authorization')).toBe('Bearer token-123')
+    expect(init.method ?? 'GET').toBe('GET')
+  })
+
+  it('fetchEvent requests one event by id', async () => {
+    const fetchMock = mockApiFetch(() => ({ status: 200, body: sampleEvent }))
+
+    const result = await fetchEvent('token-123', sampleEvent.id)
+
+    expect(result).toEqual(sampleEvent)
+    const [url] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe(`http://localhost:3000/api/events/${sampleEvent.id}`)
+  })
+
+  it('createEvent posts the creation payload as JSON', async () => {
+    const fetchMock = mockApiFetch(() => ({ status: 201, body: sampleEvent }))
+    const input = {
+      eventCode: 'rock-fest-2026',
+      name: 'Rock Fest',
+      venue: 'City Arena',
+      category: 'concert' as const,
+      startsAt: '2026-12-20T18:30:00.000Z',
+      pricePaise: 150000,
+      capacity: 100,
+    }
+
+    const result = await createEvent('token-123', input)
+
+    expect(result).toEqual(sampleEvent)
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('http://localhost:3000/api/events')
+    expect(init.method).toBe('POST')
+    expect(JSON.parse(String(init.body))).toEqual(input)
     expect(new Headers(init.headers).get('Authorization')).toBe('Bearer token-123')
   })
 })
