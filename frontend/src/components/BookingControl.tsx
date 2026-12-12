@@ -9,6 +9,7 @@ import {
 } from '../api/client'
 import { useAuth } from '../auth/auth-context'
 import { formatPricePaise } from '../format'
+import { ErrorAlert } from './ErrorAlert'
 
 const INT4_MAX = 2147483647
 
@@ -41,7 +42,6 @@ export function BookingControl({ event }: { event: EventItem }) {
     mutationFn: (tickets: number) => bookEvent(token as string, event.id, tickets),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['events'] })
-      void queryClient.invalidateQueries({ queryKey: ['my-bookings'] })
     },
   })
 
@@ -132,17 +132,7 @@ export function BookingControl({ event }: { event: EventItem }) {
       )}
 
       {formError && (
-        <p
-          role="alert"
-          className="mt-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700"
-        >
-          <span>{formError}</span>
-          {fieldIssues.map((issue) => (
-            <span key={`${issue.field}:${issue.message}`} className="mt-1 block">
-              {issue.message}
-            </span>
-          ))}
-        </p>
+        <ErrorAlert message={formError} issues={fieldIssues} className="mt-2" />
       )}
       {notice && (
         <p className="mt-2 rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">

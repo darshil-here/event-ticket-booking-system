@@ -11,6 +11,7 @@ import { useEventSearch } from '../api/useEventsPage'
 import { useAuth } from '../auth/auth-context'
 import { AppShell } from '../components/AppShell'
 import { BookingControl } from '../components/BookingControl'
+import { ErrorAlert } from '../components/ErrorAlert'
 import { EventMeta } from '../components/EventMeta'
 import {
   instantToLocalDayInput,
@@ -377,19 +378,7 @@ export function HomePage() {
         </button>
       </form>
 
-      {error && (
-        <p
-          role="alert"
-          className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700"
-        >
-          <span>{error}</span>
-          {fieldIssues.map((issue) => (
-            <span key={`${issue.field}:${issue.message}`} className="mt-1 block">
-              {issue.message}
-            </span>
-          ))}
-        </p>
-      )}
+      {error && <ErrorAlert message={error} issues={fieldIssues} />}
 
       {loading && (
         <p role="status" className="mt-4 text-neutral-600">

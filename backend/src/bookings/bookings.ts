@@ -8,9 +8,8 @@ import {
   type EventCategory,
 } from "../db/schema.js";
 import { ApiError } from "../errors.js";
+import { INT4_MAX } from "../events/validation.js";
 import type { Db } from "../auth/users.js";
-
-const INT4_MAX = 2147483647;
 
 /** The event fields embedded in a booking representation. */
 export interface BookingEventSummary {

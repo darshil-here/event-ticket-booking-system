@@ -1,11 +1,7 @@
 import { ApiError } from "../errors.js";
-import type { FieldIssue } from "../events/validation.js";
+import { isRecord, type FieldIssue } from "../events/validation.js";
 
 const BOOKING_FIELDS: ReadonlySet<string> = new Set(["tickets"]);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 export interface BookEventInput {
   tickets: number;
