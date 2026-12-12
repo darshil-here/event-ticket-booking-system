@@ -8,7 +8,7 @@ remains authoritative for authorisation — client guards are a convenience.
 
 ## Configuration
 
-Copy `.env.example` to `.env` as needed. `VITE_API_BASE_URL` defaults to
+Copy `.env.example` to `.env` as needed. `VITE_API_URL` defaults to
 `http://localhost:3000`.
 
 ## Commands
