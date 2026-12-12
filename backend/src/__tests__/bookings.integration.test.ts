@@ -236,7 +236,6 @@ describe("POST /api/events/:id/book", () => {
       [{ tickets: 0 }, "tickets"],
       [{ tickets: -3 }, "tickets"],
       [{ tickets: null }, "tickets"],
-      [{ tickets: 2147483648 }, "tickets"],
       [{}, "tickets"],
       [{ tickets: 1, pricePaise: 100 }, "pricePaise"],
       [{ tickets: 1, totalPricePaise: 100 }, "totalPricePaise"],
@@ -313,6 +312,13 @@ describe("POST /api/events/:id/book", () => {
     expect(res.body).toEqual({
       error: { code: "insufficient_seats", message: expect.any(String) },
     });
+
+    // Even a count beyond the integer column range is simply more than
+    // remain: insufficient seats, not a validation error.
+    const huge = await bookAs(user.token, eventId, { tickets: 2147483648 });
+    expect(huge.status).toBe(409);
+    expect(huge.body.error.code).toBe("insufficient_seats");
+
     expect(await seatsAvailableOf(eventId)).toBe(2);
     expect(await countBookings()).toBe(0);
   });

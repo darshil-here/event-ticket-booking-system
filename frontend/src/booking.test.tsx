@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -129,6 +129,7 @@ async function dashboardItem(name: string): Promise<HTMLElement> {
 describe('booking flow', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.useRealTimers()
     localStorage.clear()
   })
 
@@ -172,6 +173,23 @@ describe('booking flow', () => {
     const ticketsInput = await screen.findByLabelText(/tickets/i)
     expect(ticketsInput).toBeDisabled()
     expect(screen.getByRole('button', { name: /^book$/i })).toBeDisabled()
+  })
+
+  it('disables the booking control when the event starts while the page is open', async () => {
+    const startsAt = new Date(Date.now() + 10_000).toISOString()
+    vi.useFakeTimers()
+    const events = [eventFixture({ startsAt })]
+    const { handler } = bookingServer(events)
+    renderApp(`/events/${events[0]?.id}`, handler)
+    await act(async () => {})
+
+    expect(screen.getByLabelText(/tickets/i)).not.toBeDisabled()
+
+    act(() => {
+      vi.advanceTimersByTime(31_000)
+    })
+    expect(screen.getByLabelText(/tickets/i)).toBeDisabled()
+    expect(screen.getByText(/already started/i)).toBeInTheDocument()
   })
 
   it('books from the detail view and refreshes its SeatsAvailable from the server', async () => {
