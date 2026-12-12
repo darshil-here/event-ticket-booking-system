@@ -41,7 +41,11 @@ export function BookingControl({ event }: { event: EventItem }) {
   const bookingMutation = useMutation({
     mutationFn: (tickets: number) => bookEvent(token as string, event.id, tickets),
     onSuccess: () => {
+      // A new booking changes both the event seat counts and the caller's
+      // booking history, so both server-state prefixes refresh from the
+      // server (no optimistic updates).
       void queryClient.invalidateQueries({ queryKey: ['events'] })
+      void queryClient.invalidateQueries({ queryKey: ['my-bookings'] })
     },
   })
 

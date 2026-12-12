@@ -22,6 +22,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link to="/" className="text-neutral-600 hover:text-neutral-900">
               Home
             </Link>
+            <Link
+              to="/my-bookings"
+              className="text-neutral-600 hover:text-neutral-900"
+            >
+              My Bookings
+            </Link>
             {isAdmin && (
               <Link to="/admin" className="text-neutral-600 hover:text-neutral-900">
                 Admin
