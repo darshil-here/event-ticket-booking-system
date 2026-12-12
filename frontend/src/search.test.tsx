@@ -55,6 +55,26 @@ function searchHandler(
       requests.push(url)
       const params = new URL(url).searchParams
 
+      for (const key of [
+        'name',
+        'venue',
+        'category',
+        'from',
+        'to',
+        'minPricePaise',
+        'maxPricePaise',
+        'page',
+        'sort',
+        'includePast',
+      ]) {
+        if (params.getAll(key).length > 1) {
+          return {
+            status: 400,
+            body: validationBody(key, `${key} must be a single value.`),
+          }
+        }
+      }
+
       const pageRaw = params.get('page')
       if (pageRaw !== null && (!/^\d+$/.test(pageRaw) || Number(pageRaw) < 1)) {
         return {
@@ -466,6 +486,91 @@ describe('dashboard search and URL-synced filters', () => {
       'Max price must be on or after min price.',
     )
     expect(screen.getByLabelText(/min price/i)).toBeInTheDocument()
+  })
+
+  it('restores venue, date, and price inputs from the URL on load', async () => {
+    const requests: string[] = []
+    const events = [
+      eventFixture(1, {
+        name: 'Rock Fest',
+        venue: 'City Arena',
+        pricePaise: 150050,
+        startsAt: '2026-12-20T18:30:00.000Z',
+      }),
+    ]
+    const query = new URLSearchParams({
+      venue: 'City Arena',
+      from: new Date(2026, 11, 20).toISOString(),
+      to: new Date(2026, 11, 21, 23, 59, 59, 999).toISOString(),
+      minPricePaise: '150050',
+      maxPricePaise: '200000',
+    })
+
+    renderApp(`/?${query.toString()}`, searchHandler(events, requests))
+
+    expect(await screen.findByText('Rock Fest')).toBeInTheDocument()
+    expect(screen.getByLabelText('Venue')).toHaveValue('City Arena')
+    expect(screen.getByLabelText('From')).toHaveValue('2026-12-20')
+    expect(screen.getByLabelText('To')).toHaveValue('2026-12-21')
+    expect(screen.getByLabelText(/min price/i)).toHaveValue('1500.50')
+    expect(screen.getByLabelText(/max price/i)).toHaveValue('2000')
+  })
+
+  it('clear-filters discards typed text and invalid price drafts that never reached the URL', async () => {
+    const requests: string[] = []
+    const events = [
+      eventFixture(1, { name: 'Rock Fest' }),
+      eventFixture(2, { name: 'Jazz Night' }),
+    ]
+    renderApp('/', searchHandler(events, requests))
+    const user = userEvent.setup()
+    expect(await screen.findByText('Jazz Night')).toBeInTheDocument()
+
+    // Type but do not wait for the debounce, and enter an invalid price
+    // that is only ever a local draft.
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'rock' },
+    })
+    fireEvent.change(screen.getByLabelText(/min price/i), {
+      target: { value: '-5' },
+    })
+    expect(
+      screen.getByText(/non-negative price in rupees/i),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /clear filters/i }))
+
+    expect(screen.getByLabelText('Name')).toHaveValue('')
+    expect(screen.getByLabelText(/min price/i)).toHaveValue('')
+    expect(
+      screen.queryByText(/non-negative price in rupees/i),
+    ).not.toBeInTheDocument()
+
+    // The pending debounce must not reinstate the cleared drafts.
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(
+      searchRequests(requests).some((url) => {
+        const params = new URL(url).searchParams
+        return params.get('name') === 'rock' || params.has('minPricePaise')
+      }),
+    ).toBe(false)
+    expect(screen.getByText('Jazz Night')).toBeInTheDocument()
+  })
+
+  it('surfaces the server error for hand-edited repeated parameters without crashing', async () => {
+    const requests: string[] = []
+    renderApp(
+      '/?name=rock&name=jazz',
+      searchHandler([eventFixture(1)], requests),
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /name must be a single value/i,
+    )
+    expect(
+      screen.getByRole('heading', { name: /upcoming events/i }),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Name')).toBeInTheDocument()
   })
 
   it('surfaces the server error for a hand-edited invalid page without crashing', async () => {

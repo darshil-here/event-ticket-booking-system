@@ -200,4 +200,10 @@ describe('events api client', () => {
     expect(buildEventSearchQuery({}).toString()).toBe('limit=20')
     expect(buildEventSearchQuery({ name: undefined }).toString()).toBe('limit=20')
   })
+
+  it('buildEventSearchQuery repeats repeated parameters so the server can reject them', () => {
+    expect(
+      buildEventSearchQuery({ name: ['rock', 'jazz'] }).toString(),
+    ).toBe('name=rock&name=jazz&limit=20')
+  })
 })
