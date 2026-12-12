@@ -356,6 +356,8 @@ describe("POST /api/events", () => {
       "",
       "2026-12-20",
       "2026-12-20T18:30:00",
+      // Calendar-overflow dates JS Date would silently roll over.
+      "2027-02-30T18:30:00.000Z",
       "Dec 20 2026 18:30:00",
       123456,
       null,
@@ -1076,6 +1078,8 @@ describe("GET /api/events/search", () => {
     ["from=not-a-date", "from"],
     ["from=2026-12-20", "from"],
     ["from=2026-12-20T18%3A30%3A00", "from"],
+    ["from=2026-02-30T00%3A00%3A00.000Z", "from"],
+    ["to=2026-02-29T00%3A00%3A00.000Z", "to"],
     ["to=garbage", "to"],
     [
       "from=2026-12-22T00%3A00%3A00.000Z&to=2026-12-20T00%3A00%3A00.000Z",
