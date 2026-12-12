@@ -35,6 +35,40 @@ async function insertTestUser(
   return { id: user.id, token: signToken(user.id, role) };
 }
 
+interface EventFixture {
+  code: string;
+  name?: string;
+  venue?: string;
+  category?: EventCategory;
+  startsAt: Date;
+  pricePaise?: number;
+  capacity?: number;
+  seatsAvailable?: number;
+}
+
+/** Insert an event directly (fixtures need past starts the API rightly rejects). */
+async function insertEventFixture(
+  pool: TestPool,
+  fixture: EventFixture,
+): Promise<string> {
+  const capacity = fixture.capacity ?? 10;
+  const db = drizzle(pool, { schema });
+  const [row] = await db
+    .insert(events)
+    .values({
+      code: fixture.code,
+      name: fixture.name ?? `Event ${fixture.code}`,
+      venue: fixture.venue ?? "City Arena",
+      category: fixture.category ?? "concert",
+      startsAt: fixture.startsAt,
+      pricePaise: fixture.pricePaise ?? 150000,
+      capacity,
+      seatsAvailable: fixture.seatsAvailable ?? capacity,
+    })
+    .returning();
+  return (row as { id: string }).id;
+}
+
 function createEventPayload(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     code: "rock-fest-2026",
@@ -433,36 +467,6 @@ describe("GET /api/events", () => {
     await pool.end();
   });
 
-  interface EventFixture {
-    code: string;
-    name?: string;
-    venue?: string;
-    category?: EventCategory;
-    startsAt: Date;
-    pricePaise?: number;
-    capacity?: number;
-    seatsAvailable?: number;
-  }
-
-  async function insertEventFixture(fixture: EventFixture): Promise<string> {
-    const capacity = fixture.capacity ?? 10;
-    const db = drizzle(pool, { schema });
-    const [row] = await db
-      .insert(events)
-      .values({
-        code: fixture.code,
-        name: fixture.name ?? `Event ${fixture.code}`,
-        venue: fixture.venue ?? "City Arena",
-        category: fixture.category ?? "concert",
-        startsAt: fixture.startsAt,
-        pricePaise: fixture.pricePaise ?? 150000,
-        capacity,
-        seatsAvailable: fixture.seatsAvailable ?? capacity,
-      })
-      .returning();
-    return (row as { id: string }).id;
-  }
-
   function listAs(token: string, query = "") {
     return request(app)
       .get(`/api/events${query}`)
@@ -484,24 +488,24 @@ describe("GET /api/events", () => {
   it("returns only upcoming events sorted by startsAt with a deterministic tie-break", async () => {
     const user = await insertTestUser(pool, "ada@example.com", "user");
 
-    await insertEventFixture({
+    await insertEventFixture(pool, {
       code: "past-gig",
       startsAt: new Date("2026-12-12T11:00:00.000Z"),
     });
-    await insertEventFixture({
+    await insertEventFixture(pool, {
       code: "starting-now",
       startsAt: new Date(FAKE_NOW),
     });
-    const firstTieId = await insertEventFixture({
+    const firstTieId = await insertEventFixture(pool, {
       code: "tie-one",
       startsAt: new Date("2026-12-20T18:30:00.000Z"),
       capacity: 0,
     });
-    await insertEventFixture({
+    await insertEventFixture(pool, {
       code: "early-show",
       startsAt: new Date("2026-12-15T18:30:00.000Z"),
     });
-    const secondTieId = await insertEventFixture({
+    const secondTieId = await insertEventFixture(pool, {
       code: "tie-two",
       startsAt: new Date("2026-12-20T18:30:00.000Z"),
     });
@@ -549,7 +553,7 @@ describe("GET /api/events", () => {
       "show-d",
       "show-e",
     ].entries()) {
-      await insertEventFixture({
+      await insertEventFixture(pool, {
         code,
         startsAt: new Date(`2026-12-2${index}T18:30:00.000Z`),
       });
@@ -615,5 +619,122 @@ describe("GET /api/events", () => {
     const res = await listAs(user.token, "?page=1&page=2");
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe("validation_error");
+  });
+});
+
+describe("GET /api/events/:id", () => {
+  let app: TestApp;
+  let pool: TestPool;
+
+  beforeAll(async () => {
+    ({ app, pool } = createTestApp({ clock: fakeClock }));
+    await applyMigrations(pool);
+  });
+
+  beforeEach(async () => {
+    await truncateUsers(pool);
+    await truncateEvents(pool);
+  });
+
+  afterAll(async () => {
+    await pool.end();
+  });
+
+  function getAs(token: string, id: string) {
+    return request(app)
+      .get(`/api/events/${id}`)
+      .set("Authorization", `Bearer ${token}`);
+  }
+
+  it("requires authentication", async () => {
+    const id = await insertEventFixture(pool, {
+      code: "rock-fest-2026",
+      startsAt: new Date("2026-12-20T18:30:00.000Z"),
+    });
+
+    const res = await request(app).get(`/api/events/${id}`);
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe("unauthorized");
+  });
+
+  it("returns the full representation for an upcoming event", async () => {
+    const user = await insertTestUser(pool, "ada@example.com", "user");
+    const id = await insertEventFixture(pool, {
+      code: "rock-fest-2026",
+      name: "Rock Fest",
+      venue: "City Arena",
+      category: "concert",
+      startsAt: new Date("2026-12-20T18:30:00.000Z"),
+      pricePaise: 150000,
+      capacity: 100,
+    });
+
+    const res = await getAs(user.token, id);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      id,
+      code: "rock-fest-2026",
+      name: "Rock Fest",
+      venue: "City Arena",
+      category: "concert",
+      startsAt: "2026-12-20T18:30:00.000Z",
+      pricePaise: 150000,
+      capacity: 100,
+      seatsAvailable: 100,
+    });
+    expect(typeof res.body.createdAt).toBe("string");
+    expect(typeof res.body.updatedAt).toBe("string");
+  });
+
+  it("returns started events too, for detail and edit use", async () => {
+    const user = await insertTestUser(pool, "ada@example.com", "user");
+    const id = await insertEventFixture(pool, {
+      code: "past-gig",
+      startsAt: new Date("2026-12-12T11:00:00.000Z"),
+    });
+
+    const res = await getAs(user.token, id);
+    expect(res.status).toBe(200);
+    expect(res.body.code).toBe("past-gig");
+  });
+
+  it("accepts an uppercase UUID id", async () => {
+    const user = await insertTestUser(pool, "ada@example.com", "user");
+    const id = await insertEventFixture(pool, {
+      code: "rock-fest-2026",
+      startsAt: new Date("2026-12-20T18:30:00.000Z"),
+    });
+
+    const res = await getAs(user.token, id.toUpperCase());
+    expect(res.status).toBe(200);
+    expect(res.body.id).toBe(id);
+  });
+
+  it("returns 404 for a well-formed but unknown id", async () => {
+    const user = await insertTestUser(pool, "ada@example.com", "user");
+
+    const res = await getAs(user.token, "11111111-1111-4111-8111-111111111111");
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({
+      error: { code: "not_found", message: expect.any(String) },
+    });
+  });
+
+  it.each([
+    "not-a-uuid",
+    "search",
+    "123",
+    "1111111111111111111111111111111111",
+    "11111111-1111-4111-8111-11111111111g",
+  ])("returns 400 (never 500) for malformed id %j", async (id) => {
+    const user = await insertTestUser(pool, "ada@example.com", "user");
+
+    const res = await getAs(user.token, id);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("validation_error");
+    const fields = (
+      res.body.error.details as { field: string }[] | undefined
+    )?.map((detail) => detail.field);
+    expect(fields).toContain("id");
   });
 });
