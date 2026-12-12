@@ -127,3 +127,60 @@ export function register(email: string, password: string): Promise<AuthResponse>
 export function fetchCurrentUser(token: string): Promise<User> {
   return apiRequest<User>('/api/auth/me', { token })
 }
+
+export type EventCategory = 'concert' | 'conference' | 'sports' | 'theatre' | 'other'
+
+/** The public event shape returned by the catalogue endpoints. */
+export interface EventItem {
+  id: string
+  code: string
+  name: string
+  venue: string
+  category: EventCategory
+  startsAt: string
+  pricePaise: number
+  capacity: number
+  seatsAvailable: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface EventsPage {
+  data: EventItem[]
+  page: number
+  limit: number
+  total: number
+}
+
+export interface CreateEventInput {
+  code: string
+  name: string
+  venue: string
+  category: EventCategory
+  startsAt: string
+  pricePaise: number
+  capacity: number
+}
+
+export function fetchEvents(
+  token: string,
+  page: number,
+  limit = 20,
+): Promise<EventsPage> {
+  return apiRequest<EventsPage>(`/api/events?page=${page}&limit=${limit}`, { token })
+}
+
+export function fetchEvent(token: string, id: string): Promise<EventItem> {
+  return apiRequest<EventItem>(`/api/events/${id}`, { token })
+}
+
+export function createEvent(
+  token: string,
+  input: CreateEventInput,
+): Promise<EventItem> {
+  return apiRequest<EventItem>('/api/events', {
+    method: 'POST',
+    body: input,
+    token,
+  })
+}
