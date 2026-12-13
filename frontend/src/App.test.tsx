@@ -64,7 +64,9 @@ describe('protected app shell routing', () => {
 
     expect(await screen.findByText('ada@example.com')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /admin/i })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /sign out/i })).toBeInTheDocument()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /account menu/i }))
+    expect(screen.getByRole('menuitem', { name: /sign out/i })).toBeInTheDocument()
   })
 
   it('guards the admin area from regular users', async () => {
@@ -141,7 +143,10 @@ describe('protected app shell routing', () => {
     const user = userEvent.setup()
 
     await user.click(
-      await screen.findByRole('button', { name: /sign out/i }),
+      await screen.findByRole('button', { name: /account menu/i }),
+    )
+    await user.click(
+      await screen.findByRole('menuitem', { name: /sign out/i }),
     )
 
     expect(

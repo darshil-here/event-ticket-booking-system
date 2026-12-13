@@ -1,17 +1,54 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/auth-context'
-import { TicketIcon } from './icons'
+import { EllipsisVerticalIcon, TicketIcon } from './icons'
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, isAdmin, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
 
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+
   const handleSignOut = () => {
+    setMenuOpen(false)
     logout()
     navigate('/login', { replace: true })
   }
+
+  // Account menu dismissal on route change (adjusted during render,
+  // like the dashboard URL sync, rather than in an effect).
+  const [prevPathname, setPrevPathname] = useState(location.pathname)
+  if (location.pathname !== prevPathname) {
+    setPrevPathname(location.pathname)
+    setMenuOpen(false)
+  }
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onPointerDown = (event: PointerEvent) => {
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(event.target as Node)
+      ) {
+        setMenuOpen(false)
+      }
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false)
+        menuButtonRef.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [menuOpen])
 
   const isActive = (path: string) =>
     path === '/'
@@ -31,10 +68,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
         className="sticky top-0 z-40 border-b-[3px] border-double border-gold bg-ink text-paper shadow-panel"
       >
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
           <Link
             to="/"
-            className="flex min-w-0 items-center gap-3"
+            className="flex min-w-0 items-center gap-3 md:justify-self-start"
             aria-label="Event Ticket Booking home"
           >
             <span className="grid size-10 shrink-0 -rotate-3 place-items-center rounded-xl bg-gold text-ink shadow-sm">
@@ -47,7 +84,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <nav
             aria-label="Primary"
-            className="order-3 flex w-full items-center gap-1.5 md:order-2 md:w-auto"
+            className="order-3 flex w-full items-center gap-1.5 md:order-none md:w-auto md:justify-self-center"
           >
             <Link
               to="/"
@@ -78,27 +115,55 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
           </nav>
 
-          <div className="order-2 ml-auto flex min-w-0 items-center gap-2 sm:gap-3 md:order-3">
-            {user && (
-              <span className="flex min-w-0 items-center gap-2 text-sm text-paper/80">
-                <span
-                  className="max-w-[38vw] truncate sm:max-w-56 md:max-w-72"
-                  title={user.email}
-                >
-                  {user.email}
-                </span>
-                <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 font-mono text-[11px] tracking-wide text-gold uppercase ring-1 ring-white/20 ring-inset">
-                  {user.role}
-                </span>
-              </span>
-            )}
+          <div
+            ref={menuRef}
+            className="relative order-2 ml-auto md:order-none md:ml-0 md:justify-self-end"
+          >
             <button
+              ref={menuButtonRef}
               type="button"
-              onClick={handleSignOut}
-              className="shrink-0 rounded-lg border border-paper/30 px-3 py-1.5 text-sm font-medium whitespace-nowrap text-paper transition-[transform,background-color,border-color] duration-150 ease-out-strong hover:border-paper/60 hover:bg-white/10 active:scale-[0.97]"
+              aria-label="Account menu"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              aria-controls="account-menu"
+              onClick={() => setMenuOpen((open) => !open)}
+              className="grid size-10 place-items-center rounded-lg border border-paper/30 text-paper transition-[transform,background-color,border-color] duration-150 ease-out-strong hover:border-paper/60 hover:bg-white/10 active:scale-[0.97]"
             >
-              Sign out
+              <EllipsisVerticalIcon className="size-5" />
             </button>
+            <div
+              id="account-menu"
+              role="menu"
+              aria-label="Account"
+              inert={!menuOpen}
+              className={`absolute top-full right-0 z-50 mt-2 w-64 origin-top-right rounded-xl border border-line bg-cream p-3 text-ink shadow-panel transition-[opacity,transform] duration-150 ease-out-strong ${
+                menuOpen
+                  ? 'pointer-events-auto scale-100 opacity-100'
+                  : 'pointer-events-none scale-[0.97] opacity-0'
+              }`}
+            >
+              {user && (
+                <div className="mb-3 flex items-center gap-2 border-b border-line px-1 pb-3">
+                  <span
+                    className="min-w-0 flex-1 truncate text-sm text-ink-soft"
+                    title={user.email}
+                  >
+                    {user.email}
+                  </span>
+                  <span className="shrink-0 rounded-full bg-gold-soft px-2 py-0.5 font-mono text-[11px] tracking-wide text-ink uppercase ring-1 ring-gold/60 ring-inset">
+                    {user.role}
+                  </span>
+                </div>
+              )}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={handleSignOut}
+                className="flex w-full items-center rounded-lg border border-line-strong bg-cream px-3.5 py-2 text-left text-sm font-medium whitespace-nowrap text-ink-soft transition-[transform,background-color,border-color] duration-150 ease-out-strong hover:border-ink-mute hover:bg-paper active:scale-[0.97]"
+              >
+                Sign out
+              </button>
+            </div>
           </div>
         </div>
       </header>
