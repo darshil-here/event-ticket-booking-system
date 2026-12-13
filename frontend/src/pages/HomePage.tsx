@@ -212,6 +212,7 @@ export function HomePage() {
     data: result,
     error: queryError,
     isPending: loading,
+    isPlaceholderData: showingPrevious,
   } = useEventSearch(token, searchQuery)
   const error = queryError
     ? queryError instanceof ApiError
@@ -505,12 +506,15 @@ export function HomePage() {
           )}
 
           {/* While a price draft is invalid the URL (and therefore the results
-              below) still holds the previous valid query: dim and inert those
-              stale results so they cannot be mistaken for the typed range. */}
+              below) still holds the previous valid query; likewise while the
+              next filtered page is still loading (keepPreviousData): dim and
+              inert those stale results so they cannot be mistaken for current. */}
           <div
-            inert={pricesInvalid}
+            inert={pricesInvalid || showingPrevious}
             className={`transition-opacity duration-150 ease-out-strong ${
-              pricesInvalid ? 'pointer-events-none opacity-40' : 'opacity-100'
+              pricesInvalid || showingPrevious
+                ? 'pointer-events-none opacity-40'
+                : 'opacity-100'
             }`}
           >
             {result && result.data.length > 0 && (

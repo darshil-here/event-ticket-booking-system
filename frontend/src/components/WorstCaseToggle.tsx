@@ -24,7 +24,9 @@ export function WorstCaseToggle() {
     if (value === '') params.delete('data')
     else params.set('data', value)
     const query = params.toString()
-    window.location.href = `${location.pathname}${query ? `?${query}` : ''}`
+    window.location.assign(
+      `${location.pathname}${query ? `?${query}` : ''}`,
+    )
   }
 
   return (

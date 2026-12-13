@@ -83,6 +83,9 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    /* Reserve the scrollbar gutter so the page never gains/loses ~15px
+       of width when content height crosses the fold (skeleton -> data). */
+    scrollbar-gutter: stable;
   }
 
   body {

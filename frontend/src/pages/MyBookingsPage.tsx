@@ -136,6 +136,7 @@ export function MyBookingsPage() {
     data: result,
     error: queryError,
     isPending: loading,
+    isPlaceholderData: showingPrevious,
   } = useMyBookings(token, statusFilter, page, PAGE_SIZE)
   const error = queryError
     ? queryError instanceof ApiError
@@ -213,7 +214,12 @@ export function MyBookingsPage() {
       )}
 
       {result && result.data.length > 0 && (
-        <ul className="mt-6 space-y-4">
+        <ul
+          inert={showingPrevious}
+          className={`mt-6 space-y-4 transition-opacity duration-150 ease-out-strong ${
+            showingPrevious ? 'pointer-events-none opacity-50' : 'opacity-100'
+          }`}
+        >
           {result.data.map((booking, index) => (
             <li
               key={booking.id}
