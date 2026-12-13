@@ -112,7 +112,7 @@ export function BookingControl({ event }: { event: EventItem }) {
               setFormError(null)
               setFieldIssues([])
             }}
-            className={`${inputClassName} w-24 tabular-nums`}
+            className={`${inputClassName} w-24 max-w-24 tabular-nums`}
           />
         </div>
         <button
