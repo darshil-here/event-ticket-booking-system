@@ -157,6 +157,9 @@ function EditEventForm({
         </label>
         <input
           id={`${formId}-code`}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           value={eventCode}
           onChange={(changeEvent) => setEventCode(changeEvent.target.value)}
           className={inputClassName}

@@ -64,11 +64,12 @@ export function AuthForm({
   }
 
   return (
-    <main className="flex min-h-screen flex-col bg-paper font-sans text-ink lg:grid lg:grid-cols-[1.05fr_1fr]">
+    <main className="flex min-h-svh flex-col bg-paper font-sans text-ink lg:grid lg:grid-cols-[1.05fr_1fr]">
       {/* Marquee panel: the venue signage. Purely presentational — the
           form stays the single h1 and the only interactive surface. */}
       <div
         aria-hidden="true"
+        style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
         className="relative overflow-hidden border-b-[3px] border-double border-gold bg-ink text-paper lg:border-r-[3px] lg:border-b-0"
       >
         <TicketIcon
@@ -140,6 +141,10 @@ export function AuthForm({
                 type="email"
                 required
                 autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="next"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 className={inputClassName}
@@ -154,6 +159,7 @@ export function AuthForm({
                 type="password"
                 required
                 autoComplete={isRegister ? 'new-password' : 'current-password'}
+                enterKeyHint="send"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 className={inputClassName}

@@ -334,6 +334,7 @@ export function HomePage() {
                   </label>
                   <input
                     id="search-name"
+                    enterKeyHint="search"
                     placeholder="Search by name"
                     value={nameInput}
                     onChange={(changeEvent) =>
@@ -349,6 +350,7 @@ export function HomePage() {
                   </label>
                   <input
                     id="search-venue"
+                    enterKeyHint="search"
                     placeholder="Search by venue"
                     value={venueInput}
                     onChange={(changeEvent) =>

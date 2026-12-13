@@ -86,19 +86,19 @@
     /* Reserve the scrollbar gutter so the page never gains/loses ~15px
        of width when content height crosses the fold (skeleton -> data). */
     scrollbar-gutter: stable;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none;
   }
 
   body {
     background-color: var(--color-paper);
+    overscroll-behavior: none;
   }
 
   ::selection {
     background-color: var(--color-gold);
     color: var(--color-ink);
-  }
-
-  button {
-    -webkit-tap-highlight-color: transparent;
   }
 
   a:focus-visible,
@@ -125,5 +125,34 @@
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
     }
+  }
+}
+
+/* Mobile platform baseline (unlayered so it wins over the 15px utility
+   input sizes): no double-tap zoom delay, no long-press selection on
+   controls, 16px inputs so iOS Safari does not zoom on focus, and
+   40px minimum button targets under a coarse pointer. */
+button,
+a,
+[role='button'] {
+  touch-action: manipulation;
+}
+
+button,
+[role='button'] {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  button {
+    min-height: 40px;
   }
 }

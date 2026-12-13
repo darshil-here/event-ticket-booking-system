@@ -34,7 +34,10 @@ export function WorstCaseToggle() {
       role="group"
       aria-label="Fixture data"
       className="fixed bottom-4 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-0.5 rounded-full bg-stone-200/95 p-1 shadow-lg backdrop-blur"
-      style={{ fontFamily: 'system-ui, sans-serif' }}
+      style={{
+        fontFamily: 'system-ui, sans-serif',
+        bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))',
+      }}
     >
       {OPTIONS.map((option) => {
         const active = current === option.value

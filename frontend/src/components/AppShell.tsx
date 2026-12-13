@@ -19,15 +19,18 @@ export function AppShell({ children }: { children: ReactNode }) {
       : location.pathname === path
 
   const navLinkClass = (path: string) =>
-    `rounded-full px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-[background-color,color] duration-150 ease-out-strong ${
+    `inline-flex min-h-10 items-center rounded-full px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-[background-color,color] duration-150 ease-out-strong ${
       isActive(path)
         ? 'bg-paper text-ink shadow-sm'
         : 'text-paper/75 hover:bg-white/10 hover:text-paper'
     }`
 
   return (
-    <div className="flex min-h-screen flex-col bg-paper font-sans text-ink">
-      <header className="sticky top-0 z-40 border-b-[3px] border-double border-gold bg-ink text-paper shadow-panel">
+    <div className="flex min-h-svh flex-col bg-paper font-sans text-ink">
+      <header
+        style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+        className="sticky top-0 z-40 border-b-[3px] border-double border-gold bg-ink text-paper shadow-panel"
+      >
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
           <Link
             to="/"
@@ -108,7 +111,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       </main>
 
       <footer className="border-t border-line">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-5 sm:px-6">
+        <div
+          style={{
+            paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))',
+          }}
+          className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-5 sm:px-6"
+        >
           <p className="font-display text-sm font-semibold text-ink">
             Event Ticket <span className="text-marquee italic">Booking</span>
           </p>

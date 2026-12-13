@@ -241,6 +241,9 @@ export function AdminPage() {
                   </label>
                   <input
                     id="event-code"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     placeholder="e.g. ROCK-FEST"
                     value={eventCode}
                     onChange={(changeEvent) => setEventCode(changeEvent.target.value)}
