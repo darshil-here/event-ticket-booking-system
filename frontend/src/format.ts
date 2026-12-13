@@ -13,6 +13,13 @@ export function formatPricePaise(pricePaise: number): string {
   return priceFormatter.format(pricePaise / 100)
 }
 
+/** Render a seat count with correct singular/plural: "1 seat available". */
+export function seatsAvailableText(seatsAvailable: number): string {
+  return seatsAvailable === 1
+    ? '1 seat available'
+    : `${seatsAvailable} seats available`
+}
+
 /** Render an ISO start instant in the viewer's local timezone. */
 export function formatEventStart(startsAtIso: string): string {
   const instant = new Date(startsAtIso)

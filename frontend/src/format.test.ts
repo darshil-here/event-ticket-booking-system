@@ -8,6 +8,7 @@ import {
   localDayStartInstant,
   paiseStringToRupeesInput,
   rupeesToPaise,
+  seatsAvailableText,
 } from './format'
 
 describe('formatPricePaise', () => {
@@ -20,6 +21,17 @@ describe('formatPricePaise', () => {
   it('divides paise by 100, keeping fractional rupees', () => {
     expect(formatPricePaise(150050)).toMatch(/1,500\.50/)
     expect(formatPricePaise(99)).toMatch(/0\.99/)
+  })
+})
+
+describe('seatsAvailableText', () => {
+  it('uses the singular for exactly one seat', () => {
+    expect(seatsAvailableText(1)).toBe('1 seat available')
+  })
+
+  it('uses the plural otherwise, including zero', () => {
+    expect(seatsAvailableText(0)).toBe('0 seats available')
+    expect(seatsAvailableText(97)).toBe('97 seats available')
   })
 })
 

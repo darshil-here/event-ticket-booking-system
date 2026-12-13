@@ -11,6 +11,11 @@ import { MY_BOOKINGS_QUERY_KEY } from '../api/useMyBookings'
 import { useAuth } from '../auth/auth-context'
 import { formatPricePaise } from '../format'
 import { ErrorAlert } from './ErrorAlert'
+import {
+  inputClassName,
+  labelClassName,
+  primaryButtonClassName,
+} from './uiClasses'
 
 const INT4_MAX = 2147483647
 
@@ -90,10 +95,10 @@ export function BookingControl({ event }: { event: EventItem }) {
   const inputId = `book-tickets-${event.id}`
 
   return (
-    <div className="mt-3">
+    <div className="mt-4">
       <div className="flex items-end gap-3">
         <div>
-          <label htmlFor={inputId} className="block text-sm font-medium">
+          <label htmlFor={inputId} className={labelClassName}>
             Tickets
           </label>
           <input
@@ -107,31 +112,34 @@ export function BookingControl({ event }: { event: EventItem }) {
               setFormError(null)
               setFieldIssues([])
             }}
-            className="mt-1 w-24 rounded-md border border-neutral-300 px-3 py-2 disabled:opacity-50"
+            className={`${inputClassName} w-24 tabular-nums`}
           />
         </div>
         <button
           type="button"
           onClick={() => void handleBook()}
           disabled={closed || pending || tickets === null}
-          className="rounded-md bg-neutral-900 px-4 py-2 text-white disabled:opacity-50"
+          className={primaryButtonClassName}
         >
           Book
         </button>
       </div>
 
       {tickets !== null && (
-        <p className="mt-1 text-sm text-neutral-600">
-          Total: {formatPricePaise(tickets * event.pricePaise)}
+        <p className="mt-1.5 text-sm text-stone-600">
+          Total:{' '}
+          <span className="font-mono font-medium text-stone-900 tabular-nums">
+            {formatPricePaise(tickets * event.pricePaise)}
+          </span>
         </p>
       )}
       {showInvalidError && (
-        <p className="mt-1 text-sm text-red-700">
+        <p className="mt-1.5 text-sm text-red-700">
           Enter a whole number of tickets between 1 and {INT4_MAX}.
         </p>
       )}
       {started && (
-        <p className="mt-1 text-sm text-neutral-600">
+        <p className="mt-1.5 text-sm text-stone-600">
           This event has already started.
         </p>
       )}
@@ -140,7 +148,7 @@ export function BookingControl({ event }: { event: EventItem }) {
         <ErrorAlert message={formError} issues={fieldIssues} className="mt-2" />
       )}
       {notice && (
-        <p className="mt-2 rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+        <p className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">
           {notice}
         </p>
       )}

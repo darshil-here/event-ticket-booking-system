@@ -13,6 +13,15 @@ import { AppShell } from '../components/AppShell'
 import { BookingControl } from '../components/BookingControl'
 import { ErrorAlert } from '../components/ErrorAlert'
 import { EventMeta } from '../components/EventMeta'
+import { ChevronDownIcon, SlidersIcon } from '../components/icons'
+import { EventListSkeleton } from '../components/Skeleton'
+import {
+  cardClassName,
+  fieldErrorClassName,
+  inputClassName,
+  labelClassName,
+  secondaryButtonClassName,
+} from '../components/uiClasses'
 import {
   instantToLocalDayInput,
   localDayEndInstant,
@@ -24,8 +33,25 @@ import {
 const PAGE_SIZE = 20
 const TEXT_DEBOUNCE_MS = 300
 
-const inputClassName =
-  'mt-1 w-full rounded-md border border-neutral-300 px-3 py-2'
+const MOBILE_FILTERS_QUERY = '(max-width: 639px)'
+
+/** True when the mobile (<640px) filters layout applies; guard jsdom. */
+function useMobileFiltersLayout(): boolean {
+  const [isMobile, setIsMobile] = useState(() => {
+    try {
+      return window.matchMedia(MOBILE_FILTERS_QUERY).matches
+    } catch {
+      return false
+    }
+  })
+  useEffect(() => {
+    const query = window.matchMedia(MOBILE_FILTERS_QUERY)
+    const onChange = (event: MediaQueryListEvent) => setIsMobile(event.matches)
+    query.addEventListener('change', onChange)
+    return () => query.removeEventListener('change', onChange)
+  }, [])
+  return isMobile
+}
 
 /** Parse a rupees price draft: blank is unbounded, anything else must convert. */
 function parsePriceDraft(input: string): {
@@ -66,6 +92,11 @@ export function HomePage() {
   // back/forward, clear) sync back into the drafts.
   const [nameInput, setNameInput] = useState(urlName)
   const [venueInput, setVenueInput] = useState(urlVenue)
+  // Mobile filters start collapsed so events are visible immediately;
+  // at >=640px the panel is always shown (see the sm: classes below).
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const isMobileLayout = useMobileFiltersLayout()
+
   const [minPriceInput, setMinPriceInput] = useState(() =>
     paiseStringToRupeesInput(urlMinPricePaise),
   )
@@ -195,6 +226,9 @@ export function HomePage() {
   const hasActiveFilters = EVENT_SEARCH_PARAM_KEYS.some(
     (key) => key !== 'page' && searchParams.has(key),
   )
+  const activeFilterCount = EVENT_SEARCH_PARAM_KEYS.filter(
+    (key) => key !== 'page' && searchParams.has(key),
+  ).length
 
   const updateParam = (key: keyof EventSearchParams, value: string) => {
     setSearchParams((previous) => {
@@ -231,212 +265,263 @@ export function HomePage() {
 
   return (
     <AppShell>
-      <h1 className="text-2xl font-semibold">Upcoming events</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Upcoming events</h1>
 
       <form
         onSubmit={(submitEvent) => submitEvent.preventDefault()}
-        className="mt-4 rounded-xl border border-neutral-200 bg-white p-4"
+        className={`mt-5 ${cardClassName} p-4 sm:p-5`}
       >
-        <h2 className="text-lg font-semibold">Search and filters</h2>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div>
-            <label htmlFor="search-name" className="block text-sm font-medium">
-              Name
-            </label>
-            <input
-              id="search-name"
-              value={nameInput}
-              onChange={(changeEvent) => setNameInput(changeEvent.target.value)}
-              className={inputClassName}
-            />
-          </div>
-
-          <div>
-            <label htmlFor="search-venue" className="block text-sm font-medium">
-              Venue
-            </label>
-            <input
-              id="search-venue"
-              value={venueInput}
-              onChange={(changeEvent) => setVenueInput(changeEvent.target.value)}
-              className={inputClassName}
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="search-category"
-              className="block text-sm font-medium"
-            >
-              Category
-            </label>
-            <select
-              id="search-category"
-              value={searchParams.get('category') ?? ''}
-              onChange={(changeEvent) =>
-                updateParam('category', changeEvent.target.value)
-              }
-              className={inputClassName}
-            >
-              <option value="">All categories</option>
-              {EVENT_CATEGORIES.map((category) => (
-                <option key={category} value={category}>
-                  {category}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="search-from" className="block text-sm font-medium">
-              From
-            </label>
-            <input
-              id="search-from"
-              type="date"
-              value={instantToLocalDayInput(searchParams.get('from') ?? '')}
-              onChange={(changeEvent) =>
-                updateParam(
-                  'from',
-                  localDayStartInstant(changeEvent.target.value) ?? '',
-                )
-              }
-              className={inputClassName}
-            />
-          </div>
-
-          <div>
-            <label htmlFor="search-to" className="block text-sm font-medium">
-              To
-            </label>
-            <input
-              id="search-to"
-              type="date"
-              value={instantToLocalDayInput(searchParams.get('to') ?? '')}
-              onChange={(changeEvent) =>
-                updateParam(
-                  'to',
-                  localDayEndInstant(changeEvent.target.value) ?? '',
-                )
-              }
-              className={inputClassName}
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="search-min-price"
-              className="block text-sm font-medium"
-            >
-              Min price (INR)
-            </label>
-            <input
-              id="search-min-price"
-              inputMode="decimal"
-              value={minPriceInput}
-              onChange={(changeEvent) =>
-                setMinPriceInput(changeEvent.target.value)
-              }
-              className={inputClassName}
-            />
-            {minPrice.invalid && (
-              <p className="mt-1 text-sm text-red-700">{PRICE_FORMAT_ERROR}</p>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold tracking-tight">
+            Search and filters
+          </h2>
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((open) => !open)}
+            aria-expanded={filtersOpen}
+            aria-controls="home-filters-panel"
+            className={`${secondaryButtonClassName} inline-flex items-center gap-1.5 sm:hidden`}
+          >
+            <SlidersIcon className="size-4" strokeWidth={2} />
+            Filters
+            {activeFilterCount > 0 && (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="grid min-w-5 place-items-center rounded-full bg-brand-600 px-1 text-xs font-semibold text-white tabular-nums"
+                >
+                  {activeFilterCount}
+                </span>
+                <span className="sr-only">
+                  ({activeFilterCount} active)
+                </span>
+              </>
             )}
-          </div>
-
-          <div>
-            <label
-              htmlFor="search-max-price"
-              className="block text-sm font-medium"
-            >
-              Max price (INR)
-            </label>
-            <input
-              id="search-max-price"
-              inputMode="decimal"
-              value={maxPriceInput}
-              onChange={(changeEvent) =>
-                setMaxPriceInput(changeEvent.target.value)
-              }
-              className={inputClassName}
+            <ChevronDownIcon
+              className={`size-4 transition-transform duration-150 ease-out-strong ${
+                filtersOpen ? 'rotate-180' : ''
+              }`}
+              strokeWidth={2}
             />
-            {maxPrice.invalid && (
-              <p className="mt-1 text-sm text-red-700">{PRICE_FORMAT_ERROR}</p>
-            )}
-            {priceRangeInvalid && (
-              <p className="mt-1 text-sm text-red-700">{PRICE_RANGE_ERROR}</p>
-            )}
-          </div>
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={clearFilters}
-          className="mt-4 rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100"
+        <div
+          id="home-filters-panel"
+          inert={!filtersOpen && isMobileLayout}
+          className={`grid transition-[grid-template-rows,opacity] duration-[250ms] ease-out-strong ${
+            filtersOpen
+              ? 'grid-rows-[1fr] opacity-100'
+              : 'grid-rows-[0fr] opacity-0'
+          } sm:grid-rows-[1fr] sm:opacity-100`}
         >
-          Clear filters
-        </button>
+          <div className="min-h-0 overflow-hidden">
+            {/* Balanced grid: Name spans two columns so the rows fill
+                2+1+1 then 1+1+1+1 instead of stranding Max price alone. */}
+            <div className="grid gap-4 pt-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="sm:col-span-2 lg:col-span-2">
+                <label htmlFor="search-name" className={labelClassName}>
+                  Name
+                </label>
+                <input
+                  id="search-name"
+                  value={nameInput}
+                  onChange={(changeEvent) =>
+                    setNameInput(changeEvent.target.value)
+                  }
+                  className={inputClassName}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="search-venue" className={labelClassName}>
+                  Venue
+                </label>
+                <input
+                  id="search-venue"
+                  value={venueInput}
+                  onChange={(changeEvent) =>
+                    setVenueInput(changeEvent.target.value)
+                  }
+                  className={inputClassName}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="search-category" className={labelClassName}>
+                  Category
+                </label>
+                <select
+                  id="search-category"
+                  value={searchParams.get('category') ?? ''}
+                  onChange={(changeEvent) =>
+                    updateParam('category', changeEvent.target.value)
+                  }
+                  className={inputClassName}
+                >
+                  <option value="">All categories</option>
+                  {EVENT_CATEGORIES.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="search-from" className={labelClassName}>
+                  From
+                </label>
+                <input
+                  id="search-from"
+                  type="date"
+                  value={instantToLocalDayInput(searchParams.get('from') ?? '')}
+                  onChange={(changeEvent) =>
+                    updateParam(
+                      'from',
+                      localDayStartInstant(changeEvent.target.value) ?? '',
+                    )
+                  }
+                  className={inputClassName}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="search-to" className={labelClassName}>
+                  To
+                </label>
+                <input
+                  id="search-to"
+                  type="date"
+                  value={instantToLocalDayInput(searchParams.get('to') ?? '')}
+                  onChange={(changeEvent) =>
+                    updateParam(
+                      'to',
+                      localDayEndInstant(changeEvent.target.value) ?? '',
+                    )
+                  }
+                  className={inputClassName}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="search-min-price" className={labelClassName}>
+                  Min price (INR)
+                </label>
+                <input
+                  id="search-min-price"
+                  inputMode="decimal"
+                  value={minPriceInput}
+                  onChange={(changeEvent) =>
+                    setMinPriceInput(changeEvent.target.value)
+                  }
+                  className={`${inputClassName} tabular-nums`}
+                />
+                {minPrice.invalid && (
+                  <p className={fieldErrorClassName}>{PRICE_FORMAT_ERROR}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="search-max-price" className={labelClassName}>
+                  Max price (INR)
+                </label>
+                <input
+                  id="search-max-price"
+                  inputMode="decimal"
+                  value={maxPriceInput}
+                  onChange={(changeEvent) =>
+                    setMaxPriceInput(changeEvent.target.value)
+                  }
+                  className={`${inputClassName} tabular-nums`}
+                />
+                {maxPrice.invalid && (
+                  <p className={fieldErrorClassName}>{PRICE_FORMAT_ERROR}</p>
+                )}
+                {priceRangeInvalid && (
+                  <p className={fieldErrorClassName}>{PRICE_RANGE_ERROR}</p>
+                )}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={clearFilters}
+              className={`${secondaryButtonClassName} mt-4`}
+            >
+              Clear filters
+            </button>
+          </div>
+        </div>
       </form>
 
       {error && <ErrorAlert message={error} issues={fieldIssues} />}
 
-      {loading && (
-        <p role="status" className="mt-4 text-neutral-600">
-          Loading events…
-        </p>
-      )}
+      {loading && <EventListSkeleton label="Loading events…" />}
 
       {result && result.total === 0 && (
-        <p className="mt-4 text-neutral-600">
+        <p className="mt-4 text-stone-600">
           {hasActiveFilters
             ? 'No events match your filters.'
             : 'No upcoming events yet.'}
         </p>
       )}
 
-      {result && result.data.length > 0 && (
-        <ul className="mt-4 space-y-3">
-          {result.data.map((event) => (
-            <li
-              key={event.id}
-              className="rounded-xl border border-neutral-200 bg-white p-4"
-            >
-              <Link
-                to={`/events/${event.id}`}
-                className="font-medium text-neutral-900 hover:underline"
+      {/* While a price draft is invalid the URL (and therefore the results
+          below) still holds the previous valid query: dim and inert those
+          stale results so they cannot be mistaken for the typed range. */}
+      <div
+        inert={pricesInvalid}
+        className={`transition-opacity duration-150 ease-out-strong ${
+          pricesInvalid ? 'pointer-events-none opacity-40' : 'opacity-100'
+        }`}
+      >
+        {result && result.data.length > 0 && (
+          <ul className="mt-5 grid gap-4 lg:grid-cols-2">
+            {result.data.map((event) => (
+              <li
+                key={event.id}
+                className={`${cardClassName} flex flex-col p-5 transition-[box-shadow,border-color] duration-200 ease-out-strong hover:border-brand-200 hover:shadow-card-hover`}
               >
-                {event.name}
-              </Link>
-              <EventMeta event={event} />
-              <BookingControl event={event} />
-            </li>
-          ))}
-        </ul>
-      )}
+                <Link
+                  to={`/events/${event.id}`}
+                  className="text-base font-semibold tracking-tight text-stone-900 transition-colors duration-150 ease-out-strong hover:text-brand-700 hover:underline hover:underline-offset-2"
+                >
+                  {event.name}
+                </Link>
+                <EventMeta event={event} />
+                <div className="mt-auto">
+                  <BookingControl event={event} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
 
-      {result && result.total > 0 && (
-        <div className="mt-6 flex items-center gap-4">
-          <button
-            type="button"
-            onClick={() => goToPage(page - 1)}
-            disabled={page <= 1}
-            className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 disabled:opacity-50"
-          >
-            Previous
-          </button>
-          <span className="text-sm text-neutral-600">
-            Page {page} of {totalPages}
-          </span>
-          <button
-            type="button"
-            onClick={() => goToPage(page + 1)}
-            disabled={page >= totalPages}
-            className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 disabled:opacity-50"
-          >
-            Next
-          </button>
-        </div>
-      )}
+        {result && result.total > 0 && (
+          <div className="mt-6 flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => goToPage(page - 1)}
+              disabled={page <= 1}
+              className={secondaryButtonClassName}
+            >
+              Previous
+            </button>
+            <span className="text-sm text-stone-600 tabular-nums">
+              Page {page} of {totalPages}
+            </span>
+            <button
+              type="button"
+              onClick={() => goToPage(page + 1)}
+              disabled={page >= totalPages}
+              className={secondaryButtonClassName}
+            >
+              Next
+            </button>
+          </div>
+        )}
+      </div>
     </AppShell>
   )
 }

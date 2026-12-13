@@ -6,6 +6,8 @@ import { AdminEventControls } from '../components/AdminEventControls'
 import { AppShell } from '../components/AppShell'
 import { BookingControl } from '../components/BookingControl'
 import { EventMeta } from '../components/EventMeta'
+import { EventDetailSkeleton } from '../components/Skeleton'
+import { cardClassName } from '../components/uiClasses'
 
 export function EventDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -34,33 +36,35 @@ export function EventDetailPage() {
 
   return (
     <AppShell>
-      <Link to="/" className="text-sm font-medium text-neutral-900 underline">
+      <Link
+        to="/"
+        className="text-sm font-medium text-brand-700 underline-offset-2 transition-colors duration-150 ease-out-strong hover:text-brand-800 hover:underline"
+      >
         Back to events
       </Link>
 
       {error && (
         <p
           role="alert"
-          className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700"
+          className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800"
         >
           {error}
         </p>
       )}
 
-      {loading && (
-        <p role="status" className="mt-4 text-neutral-600">
-          Loading event…
-        </p>
-      )}
+      {loading && <EventDetailSkeleton />}
 
       {event && (
-        <div className="mt-4 rounded-xl border border-neutral-200 bg-white p-6">
-          <h1 className="text-2xl font-semibold">{event.name}</h1>
-          <p className="mt-1 text-sm text-neutral-600">
-            EventCode: {event.eventCode}
+        <div className={`mt-4 ${cardClassName} p-6`}>
+          <h1 className="text-2xl font-semibold tracking-tight">{event.name}</h1>
+          <p className="mt-1.5 text-sm text-stone-600">
+            Event code:{' '}
+            <span className="font-mono font-medium text-stone-800">
+              {event.eventCode}
+            </span>
           </p>
           <EventMeta event={event} />
-          <p className="mt-1 text-sm text-neutral-600">
+          <p className="mt-2.5 text-sm text-stone-600 tabular-nums">
             Capacity: {event.capacity}
           </p>
           <AdminEventControls event={event} />
