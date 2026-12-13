@@ -12,7 +12,7 @@
 
 sidenotes:
 - rename the current branch in this worktree to `feat/4-event-catalogue`.
-- copy `backend/.env` from `/Users/darshil/dev1/event-ticket-booking-system/backend/.env` into this worktree (keep it gitignored, never commit) so integration tests run against the Neon test branch.
+- copy `backend/.env` from `<local-repo-path>/backend/.env` into this worktree (keep it gitignored, never commit) so integration tests run against the Neon test branch.
 - keep all new API error codes in our existing lowercase 'snake_case' convention, and validate `:id` UUID route params cleanly as `400` (never letting Postgres `22P02` bubble up as `500`).
 - follow AGENTS.md
 - After '/code-review' finishes and lint, typecheck, tests, and build pass for both packages, push the branch and open a PR closing #4.

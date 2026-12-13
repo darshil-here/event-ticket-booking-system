@@ -12,7 +12,7 @@
 
 side notes:
 - Rename the current branch in this worktree to 'feat/3-auth-and-app-shell'.
-- Copy 'backend/.env' from `'Users/darshil/dev1/event-ticket-booking-system/backend/.env' into this worktree (keep it gitignored, never commit) so integration tests run against the Neon test branch.
+- Copy 'backend/.env' from `'<local-repo-path>/backend/.env' into this worktree (keep it gitignored, never commit) so integration tests run against the Neon test branch.
 - Keep all API error codes in one consistent casing matching #2's convention (don't mix 'snake_case' and 'UPPER_SNAKE_CASE').
 - Follow AGENTS.md.
 - After '/code-review' finishes and lint, typecheck, tests, and build pass for both packages, push the branch and open a PR (using /pr skill) closing #3.
@@ -353,7 +353,7 @@ Done. **PR #11** — https://github.com/darshil-here/event-ticket-booking-system
 
 **Setup per your notes**
 - Branch renamed/created as `feat/3-auth-and-app-shell` (worktree was detached).
-- `backend/.env` copied from `/Users/darshil/dev1/event-ticket-booking-system/backend/.env`; verified gitignored, never committed (only `.env.example` files are tracked).
+- `backend/.env` copied from `<local-repo-path>/backend/.env`; verified gitignored, never committed (only `.env.example` files are tracked).
 - All new error codes use #2's lowercase `snake_case`: `validation_error`, `invalid_credentials`, `unauthorized`, `forbidden`, `email_already_registered`, `too_many_attempts`.
 
 **Implemented (TDD, RED/GREEN committed separately throughout)**

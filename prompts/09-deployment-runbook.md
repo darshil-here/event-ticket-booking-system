@@ -12,7 +12,7 @@
 
 sidenotes:
 - rename the branch in this worktree to feat/9-deployment-runbook
-- copy backend/.env from /Users/darshil/dev1/event-ticket-booking-system/backend/.env (keep it gitignored) so the local tests run
+- copy backend/.env from <local-repo-path>/backend/.env (keep it gitignored) so the local tests run
 - I already deployed everything and ran the one-time prod admin seed locally (no `ADMIN_*` vars on Render):
   - frontend: https://event-ticket-booking-system-ochre.vercel.app
   - backend: https://event-ticket-booking-system-h9p8.onrender.com

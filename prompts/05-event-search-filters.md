@@ -12,7 +12,7 @@
 
 sidenotes:
 - Rename the branch in this worktree to feat/5-event-search-filters.
-- Copy `backend/.env` from `/Users/darshil/dev1/event-ticket-booking-system/backend/.env` (keep it gitignored) so the real Postgres tests can run.
+- Copy `backend/.env` from `<local-repo-path>/backend/.env` (keep it gitignored) so the real Postgres tests can run.
 - Keep following AGENTS.md and our existing lowercase snake_case error codes.
 - Once code review and all checks pass for both packages, push and open a PR closing #5.
 

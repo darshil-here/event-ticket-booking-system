@@ -12,7 +12,7 @@
 
 quick heads up before you start:
 - rename the branch in this worktree to `feat/6-booking-seats`
-- copy backend/.env from /Users/darshil/dev1/event-ticket-booking-system/backend/.env (keep it gitignored) so the real Postgres tests run
+- copy backend/.env from <local-repo-path>/backend/.env (keep it gitignored) so the real Postgres tests run
 - stick to AGENTS.md and our lowercase snake_case error codes
 - once code review and all checks pass for both packages, push and open a PR (using /pr skill) closing #6
 

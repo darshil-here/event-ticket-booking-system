@@ -12,7 +12,7 @@
 
 quick heads up before you start:
 - rename the branch in this worktree to feat/8-admin-event-management
-- copy backend/.env from /Users/darshil/dev1/event-ticket-booking-system/backend/.env (keep it gitignored) so the real Postgres tests run
+- copy backend/.env from <local-repo-path>/backend/.env (keep it gitignored) so the real Postgres tests run
 - stick to AGENTS.md (separate red/green commits, real DB tests, co-author trailer with two blank lines) and our lowercase snake_case error codes
 - once code review and all checks pass for both packages, push and open a PR closing #8
 
@@ -265,7 +265,7 @@ Done — PR opened: **#16 Event Management: edit, add seats, delete** (closes #8
 
 **Setup**
 - Branch `feat/8-admin-event-management` created in this worktree (it was on a detached HEAD), pushed with upstream tracking.
-- `backend/.env` copied from `/Users/darshil/dev1/event-ticket-booking-system/backend/.env`; verified gitignored (`.gitignore:5:.env`), working tree clean.
+- `backend/.env` copied from `<local-repo-path>/backend/.env`; verified gitignored (`.gitignore:5:.env`), working tree clean.
 
 **Commits** (separate RED/GREEN per AGENTS.md, trailers with two blank lines + `Co-authored-by: OpenCode`)
 - `dc7f8f3` test → `50d585c` feat (backend)
