@@ -5,7 +5,7 @@
  * under `@media (hover: hover)`, so hover states never latch on touch.
  */
 export const inputClassName =
-  'mt-1.5 w-full rounded-lg border border-line-strong bg-white px-3.5 py-2.5 text-[15px] text-ink shadow-[inset_0_1px_2px_oklch(0.12_0.02_60/0.05)] transition-[border-color,box-shadow] duration-150 ease-out-strong hover:border-ink-mute focus:border-ink disabled:opacity-50 placeholder:text-ink-mute/70'
+  'mt-1.5 w-full rounded-lg border border-line-strong bg-white px-3.5 py-2.5 text-[15px] text-ink shadow-[inset_0_1px_2px_oklch(0.12_0.02_60/0.05)] transition-[border-color] duration-150 ease-out-strong hover:border-ink-mute focus:border-ink disabled:opacity-50 placeholder:text-ink-mute/70'
 
 export const labelClassName =
   'block text-[13px] font-semibold tracking-wide text-ink-soft uppercase'
