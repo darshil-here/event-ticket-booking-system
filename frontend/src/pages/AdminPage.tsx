@@ -34,7 +34,7 @@ import {
   pageTitleClassName,
   secondaryButtonClassName,
 } from '../components/uiClasses'
-import { rupeesToPaise } from '../format'
+import { formatCount, rupeesToPaise } from '../format'
 
 const PAGE_SIZE = 20
 
@@ -403,19 +403,22 @@ export function AdminPage() {
                       <EventDateStub startsAt={event.startsAt} />
                     </div>
                     <div className="min-w-0 flex-1 p-5">
-                      <p className="font-display text-xl font-semibold tracking-tight text-ink">
+                      <p
+                        dir="auto"
+                        className="font-display text-xl font-semibold tracking-tight text-ink [overflow-wrap:anywhere]"
+                      >
                         {event.name}
                       </p>
                       <p className="mt-1 text-sm text-ink-mute">
                         Event code:{' '}
-                        <span className="font-mono font-medium text-ink-soft">
+                        <span className="font-mono font-medium text-ink-soft [overflow-wrap:anywhere]">
                           {event.eventCode}
                         </span>
                       </p>
                       <EventMeta event={event} />
                       <div className="mt-3.5 max-w-xs">
                         <p className="text-sm text-ink-soft tabular-nums">
-                          Capacity: {event.capacity}
+                          Capacity: {formatCount(event.capacity)}
                         </p>
                         <div
                           aria-hidden="true"

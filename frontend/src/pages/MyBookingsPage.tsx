@@ -29,7 +29,7 @@ import {
   pageTitleClassName,
   secondaryButtonClassName,
 } from '../components/uiClasses'
-import { formatEventStart, formatPricePaise } from '../format'
+import { formatCount, formatEventStart, formatPricePaise } from '../format'
 
 const PAGE_SIZE = 20
 
@@ -183,7 +183,8 @@ export function MyBookingsPage() {
         </div>
         {result && result.total > 0 && (
           <p className="pb-2.5 font-mono text-xs tracking-[0.18em] text-ink-mute uppercase tabular-nums">
-            {result.total} {result.total === 1 ? 'booking' : 'bookings'}
+            {formatCount(result.total)}{' '}
+            {result.total === 1 ? 'booking' : 'bookings'}
           </p>
         )}
       </div>
@@ -223,10 +224,11 @@ export function MyBookingsPage() {
                 <EventDateStub startsAt={booking.event.startsAt} />
               </div>
               <div className="min-w-0 flex-1 p-5">
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-col items-start gap-2 sm:flex-row sm:justify-between sm:gap-3">
                   <Link
                     to={`/events/${booking.eventId}`}
-                    className="font-display text-[1.35rem] leading-snug font-semibold tracking-tight text-ink underline-offset-4 transition-colors duration-150 ease-out-strong hover:text-marquee hover:underline"
+                    dir="auto"
+                    className="font-display text-[1.35rem] leading-snug font-semibold tracking-tight text-ink underline-offset-4 [overflow-wrap:anywhere] transition-colors duration-150 ease-out-strong hover:text-marquee hover:underline"
                   >
                     {booking.event.name}
                   </Link>
@@ -241,20 +243,24 @@ export function MyBookingsPage() {
                   </span>
                 </div>
                 <ul className="mt-2.5 space-y-1.5 text-sm text-ink-soft">
-                  <li className="flex items-center gap-2">
-                    <MapPinIcon className="size-4 shrink-0 text-ink-mute" />
-                    {booking.event.venue}
+                  <li className="flex items-start gap-2">
+                    <MapPinIcon className="mt-0.5 size-4 shrink-0 text-ink-mute" />
+                    <span dir="auto" className="min-w-0 [overflow-wrap:anywhere]">
+                      {booking.event.venue}
+                    </span>
                   </li>
-                  <li className="flex items-center gap-2">
-                    <CalendarIcon className="size-4 shrink-0 text-ink-mute" />
-                    {booking.event.category} · Starts{' '}
-                    {formatEventStart(booking.event.startsAt)}
+                  <li className="flex items-start gap-2">
+                    <CalendarIcon className="mt-0.5 size-4 shrink-0 text-ink-mute" />
+                    <span className="min-w-0 [overflow-wrap:anywhere]">
+                      {booking.event.category} · Starts{' '}
+                      {formatEventStart(booking.event.startsAt)}
+                    </span>
                   </li>
                   {/* One text element holding the ticket count, the event's
                       current unit price, and the total snapshotted at booking
                       time, so a later price change is visible at a glance. */}
                   <li className="border-t border-dashed border-line-strong pt-3 font-mono text-[13px] text-ink-soft tabular-nums">
-                    {`${booking.tickets} ${booking.tickets === 1 ? 'ticket' : 'tickets'} · ${formatPricePaise(booking.event.pricePaise)} each · Total paid: ${formatPricePaise(booking.totalPricePaise)}`}
+                    {`${formatCount(booking.tickets)} ${booking.tickets === 1 ? 'ticket' : 'tickets'} · ${formatPricePaise(booking.event.pricePaise)} each · Total paid: ${formatPricePaise(booking.totalPricePaise)}`}
                   </li>
                 </ul>
                 <CancelBookingControl booking={booking} now={now} />

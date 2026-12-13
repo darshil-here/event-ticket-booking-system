@@ -33,6 +33,7 @@ import {
   secondaryButtonClassName,
 } from '../components/uiClasses'
 import {
+  formatCount,
   instantToLocalDayInput,
   localDayEndInstant,
   localDayStartInstant,
@@ -477,7 +478,8 @@ export function HomePage() {
 
           {result && result.total > 0 && (
             <p className="font-mono text-xs tracking-[0.18em] text-ink-mute uppercase">
-              {result.total} {result.total === 1 ? 'event' : 'events'}
+              {formatCount(result.total)}{' '}
+              {result.total === 1 ? 'event' : 'events'}
               {hasActiveFilters ? ' found' : ' on the programme'}
             </p>
           )}
@@ -532,7 +534,8 @@ export function HomePage() {
                       <div className="min-w-0 flex-1 p-5">
                         <Link
                           to={`/events/${event.id}`}
-                          className="font-display text-[1.4rem] leading-snug font-semibold tracking-tight text-ink underline-offset-4 transition-colors duration-150 ease-out-strong hover:text-marquee hover:underline"
+                          dir="auto"
+                          className="font-display text-[1.4rem] leading-snug font-semibold tracking-tight text-ink underline-offset-4 [overflow-wrap:anywhere] transition-colors duration-150 ease-out-strong hover:text-marquee hover:underline"
                         >
                           {event.name}
                         </Link>

@@ -10,6 +10,7 @@ import { EventMeta } from '../components/EventMeta'
 import { ArrowLeftIcon, CheckIcon, ClockIcon, TicketIcon } from '../components/icons'
 import { EventDetailSkeleton } from '../components/Skeleton'
 import { cardClassName } from '../components/uiClasses'
+import { formatCount } from '../format'
 
 export function EventDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -61,12 +62,15 @@ export function EventDetailPage() {
               <p className="font-mono text-[11px] font-medium tracking-[0.22em] text-gold uppercase">
                 Event details
               </p>
-              <h1 className="mt-3 max-w-2xl font-display text-4xl leading-[1.08] font-semibold tracking-tight sm:text-5xl">
+              <h1
+                dir="auto"
+                className="mt-3 max-w-2xl font-display text-4xl leading-[1.08] font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-5xl"
+              >
                 {event.name}
               </h1>
               <p className="mt-3 text-sm text-paper/70">
                 Event code:{' '}
-                <span className="font-mono font-medium text-gold">
+                <span className="font-mono font-medium break-anywhere text-gold [overflow-wrap:anywhere]">
                   {event.eventCode}
                 </span>
               </p>
@@ -82,7 +86,7 @@ export function EventDetailPage() {
                 Listing details
               </h2>
               <p className="mt-3 text-sm text-ink-soft tabular-nums">
-                Capacity: {event.capacity}
+                Capacity: {formatCount(event.capacity)}
               </p>
               <ul className="mt-5 space-y-3 border-t border-dashed border-line-strong pt-5 text-sm leading-relaxed text-ink-mute">
                 <li className="flex gap-2.5">

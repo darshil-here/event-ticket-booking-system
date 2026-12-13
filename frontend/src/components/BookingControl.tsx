@@ -164,7 +164,7 @@ export function BookingControl({ event }: { event: EventItem }) {
         <p className="mt-3 border-t border-dashed border-line-strong pt-2.5 text-sm text-ink-mute">
           Total:{' '}
           <span className="font-mono font-semibold text-ink tabular-nums">
-            {formatPricePaise(tickets * event.pricePaise)}
+            {formatPricePaise(BigInt(tickets) * BigInt(event.pricePaise))}
           </span>
         </p>
       )}

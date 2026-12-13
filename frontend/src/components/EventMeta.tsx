@@ -92,17 +92,21 @@ export function EventMeta({
         dark ? 'text-paper/80' : 'text-ink-soft'
       }`}
     >
-      <p className="flex items-center gap-2">
+      <p className="flex items-start gap-2">
         <MapPinIcon
-          className={`size-4 shrink-0 ${dark ? 'text-gold' : 'text-ink-mute'}`}
+          className={`mt-0.5 size-4 shrink-0 ${dark ? 'text-gold' : 'text-ink-mute'}`}
         />
-        {event.venue}
+        <span dir="auto" className="min-w-0 [overflow-wrap:anywhere]">
+          {event.venue}
+        </span>
       </p>
-      <p className="flex items-center gap-2">
+      <p className="flex items-start gap-2">
         <CalendarIcon
-          className={`size-4 shrink-0 ${dark ? 'text-gold' : 'text-ink-mute'}`}
+          className={`mt-0.5 size-4 shrink-0 ${dark ? 'text-gold' : 'text-ink-mute'}`}
         />
-        Starts {formatEventStart(event.startsAt)}
+        <span className="min-w-0 [overflow-wrap:anywhere]">
+          Starts {formatEventStart(event.startsAt)}
+        </span>
       </p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-2">
         <span

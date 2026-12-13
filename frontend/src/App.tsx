@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { ApiError } from './api/client'
+import { WorstCaseToggle } from './components/WorstCaseToggle'
 import { RequireAdmin } from './components/RequireAdmin'
 import { RequireAuth } from './components/RequireAuth'
 import { AdminPage } from './pages/AdminPage'
@@ -75,6 +76,7 @@ export default function App() {
         />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <WorstCaseToggle />
     </QueryClientProvider>
   )
 }
