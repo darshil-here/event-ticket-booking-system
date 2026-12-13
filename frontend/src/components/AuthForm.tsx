@@ -1,6 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../api/client'
+import { TicketIcon } from './icons'
+import {
+  inputClassName,
+  labelClassName,
+  primaryButtonClassName,
+} from './uiClasses'
 
 interface AuthFormProps {
   heading: string
@@ -44,11 +50,16 @@ export function AuthForm({
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-neutral-50 px-4 text-neutral-900">
-      <div className="w-full max-w-sm rounded-xl bg-white p-8 shadow">
-        <h1 className="mb-6 text-2xl font-semibold">{heading}</h1>
+    <main className="flex min-h-screen items-center justify-center bg-paper px-4 py-10 font-sans text-stone-900">
+      <div className="w-full max-w-sm rounded-2xl border border-stone-200 bg-white p-8 shadow-card">
+        <div className="mb-6 flex items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-600 text-white shadow-sm">
+            <TicketIcon className="size-5" strokeWidth={2} />
+          </span>
+          <h1 className="text-2xl font-semibold tracking-tight">{heading}</h1>
+        </div>
         {notice && (
-          <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800">
             {notice}
           </p>
         )}
@@ -56,13 +67,13 @@ export function AuthForm({
           {error && (
             <p
               role="alert"
-              className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700"
+              className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800"
             >
               {error}
             </p>
           )}
           <div>
-            <label htmlFor="email" className="block text-sm font-medium">
+            <label htmlFor="email" className={labelClassName}>
               Email
             </label>
             <input
@@ -72,11 +83,11 @@ export function AuthForm({
               autoComplete="username"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              className="mt-1 w-full rounded-md border border-neutral-300 px-3 py-2"
+              className={inputClassName}
             />
           </div>
           <div>
-            <label htmlFor="password" className="block text-sm font-medium">
+            <label htmlFor="password" className={labelClassName}>
               Password
             </label>
             <input
@@ -86,20 +97,23 @@ export function AuthForm({
               autoComplete="current-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="mt-1 w-full rounded-md border border-neutral-300 px-3 py-2"
+              className={inputClassName}
             />
           </div>
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-md bg-neutral-900 px-4 py-2 text-white disabled:opacity-50"
+            className={`${primaryButtonClassName} w-full py-2.5`}
           >
             {submitLabel}
           </button>
         </form>
-        <p className="mt-4 text-sm text-neutral-600">
+        <p className="mt-4 text-sm text-stone-600">
           {alternatePrompt}{' '}
-          <Link to={alternateTo} className="font-medium text-neutral-900 underline">
+          <Link
+            to={alternateTo}
+            className="font-medium text-brand-700 underline-offset-2 transition-colors duration-150 ease-out-strong hover:text-brand-800 hover:underline"
+          >
             {alternateLinkLabel}
           </Link>
         </p>
