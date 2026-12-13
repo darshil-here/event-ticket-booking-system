@@ -25,7 +25,6 @@ import {
 import { EventListSkeleton } from '../components/Skeleton'
 import {
   cardClassName,
-  eyebrowClassName,
   fieldErrorClassName,
   inputClassName,
   labelClassName,
@@ -268,12 +267,7 @@ export function HomePage() {
   return (
     <AppShell>
       <header>
-        <p className={eyebrowClassName}>Box office — what&rsquo;s on</p>
-        <h1 className={`${pageTitleClassName} mt-2`}>Upcoming events</h1>
-        <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-ink-mute">
-          Browse what&rsquo;s on, check the seats left and the price, then
-          book in a few taps.
-        </p>
+        <h1 className={pageTitleClassName}>Upcoming events</h1>
       </header>
 
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[290px_minmax(0,1fr)] lg:gap-8">
@@ -500,12 +494,6 @@ export function HomePage() {
                   ? 'No events match your filters.'
                   : 'No upcoming events yet.'}
               </p>
-              {hasActiveFilters && (
-                <p className="mx-auto mt-2 max-w-sm text-sm text-ink-mute">
-                  Try a different name, venue, date range, or price — or
-                  clear the filters to see the whole programme.
-                </p>
-              )}
             </div>
           )}
 

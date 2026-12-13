@@ -23,7 +23,6 @@ import { BookingListSkeleton } from '../components/Skeleton'
 import {
   cardClassName,
   dangerButtonClassName,
-  eyebrowClassName,
   inputClassName,
   labelClassName,
   pageTitleClassName,
@@ -156,12 +155,7 @@ export function MyBookingsPage() {
   return (
     <AppShell>
       <header>
-        <p className={eyebrowClassName}>Your tickets</p>
-        <h1 className={`${pageTitleClassName} mt-2`}>My Bookings</h1>
-        <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-ink-mute">
-          Every ticket you&rsquo;ve booked, with the price you paid kept on
-          the receipt.
-        </p>
+        <h1 className={pageTitleClassName}>My Bookings</h1>
       </header>
 
       <div
@@ -205,11 +199,6 @@ export function MyBookingsPage() {
               ? 'No bookings yet.'
               : 'No bookings match this status.'}
           </p>
-          {statusFilter === null && (
-            <p className="mx-auto mt-2 max-w-sm text-sm text-ink-mute">
-              When you book an event, your ticket stub will show up here.
-            </p>
-          )}
         </div>
       )}
 

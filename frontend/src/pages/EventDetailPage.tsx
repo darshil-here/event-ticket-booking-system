@@ -7,7 +7,7 @@ import { AppShell } from '../components/AppShell'
 import { BookingControl } from '../components/BookingControl'
 import { ErrorAlert } from '../components/ErrorAlert'
 import { EventMeta } from '../components/EventMeta'
-import { ArrowLeftIcon, CheckIcon, ClockIcon, TicketIcon } from '../components/icons'
+import { ArrowLeftIcon, TicketIcon } from '../components/icons'
 import { EventDetailSkeleton } from '../components/Skeleton'
 import { cardClassName } from '../components/uiClasses'
 import { formatCount } from '../format'
@@ -59,12 +59,9 @@ export function EventDetailPage() {
               strokeWidth={1}
             />
             <div className="relative">
-              <p className="font-mono text-[11px] font-medium tracking-[0.22em] text-gold uppercase">
-                Event details
-              </p>
               <h1
                 dir="auto"
-                className="mt-3 max-w-2xl font-display text-4xl leading-[1.08] font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-5xl"
+                className="max-w-2xl font-display text-4xl leading-[1.08] font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-5xl"
               >
                 {event.name}
               </h1>
@@ -88,24 +85,6 @@ export function EventDetailPage() {
               <p className="mt-3 text-sm text-ink-soft tabular-nums">
                 Capacity: {formatCount(event.capacity)}
               </p>
-              <ul className="mt-5 space-y-3 border-t border-dashed border-line-strong pt-5 text-sm leading-relaxed text-ink-mute">
-                <li className="flex gap-2.5">
-                  <CheckIcon
-                    className="mt-0.5 size-4 shrink-0 text-leaf"
-                    strokeWidth={2}
-                  />
-                  Your booking appears in My Bookings as soon as the server
-                  confirms it.
-                </li>
-                <li className="flex gap-2.5">
-                  <ClockIcon
-                    className="mt-0.5 size-4 shrink-0 text-marquee"
-                    strokeWidth={2}
-                  />
-                  If the start time passes while this page is open, booking
-                  closes automatically.
-                </li>
-              </ul>
             </section>
 
             <section
@@ -122,10 +101,7 @@ export function EventDetailPage() {
             <section
               className={`${cardClassName} mt-6 p-6`}
             >
-              <p className="font-mono text-[11px] font-medium tracking-[0.22em] text-marquee uppercase">
-                Admin
-              </p>
-              <h2 className="mt-1 font-display text-xl font-semibold tracking-tight text-ink">
+              <h2 className="font-display text-xl font-semibold tracking-tight text-ink">
                 Box office
               </h2>
               <AdminEventControls event={event} />

@@ -32,9 +32,6 @@ export const dangerOutlineButtonClassName =
 
 export const pagerButtonClassName = secondaryButtonClassName
 
-export const eyebrowClassName =
-  'font-mono text-[11px] font-medium tracking-[0.22em] text-marquee uppercase'
-
 export const pageTitleClassName =
   'font-display text-4xl font-semibold tracking-tight text-ink sm:text-[2.75rem] sm:leading-[1.05]'
 

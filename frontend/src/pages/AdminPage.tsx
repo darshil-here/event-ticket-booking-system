@@ -26,7 +26,6 @@ import {
 import { EventListSkeleton } from '../components/Skeleton'
 import {
   cardClassName,
-  eyebrowClassName,
   fieldErrorClassName,
   inkButtonClassName,
   inputClassName,
@@ -181,12 +180,7 @@ export function AdminPage() {
   return (
     <AppShell>
       <header>
-        <p className={eyebrowClassName}>Box office console</p>
-        <h1 className={`${pageTitleClassName} mt-2`}>Admin</h1>
-        <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-ink-mute">
-          Create events for the catalogue and keep seats topped up. The
-          server remains authoritative: only admins can create events.
-        </p>
+        <h1 className={pageTitleClassName}>Admin</h1>
       </header>
 
       {notice && (
@@ -381,7 +375,7 @@ export function AdminPage() {
                 strokeWidth={1.5}
               />
               <p className="mt-4 font-display text-xl font-semibold tracking-tight text-ink">
-                No events yet. Create the first one above.
+                No events yet.
               </p>
             </div>
           )}

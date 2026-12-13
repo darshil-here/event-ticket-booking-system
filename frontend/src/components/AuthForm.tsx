@@ -1,11 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../api/client'
-import {
-  CalendarIcon,
-  MapPinIcon,
-  TicketIcon,
-} from './icons'
+import { TicketIcon } from './icons'
 import {
   ErrorAlert,
 } from './ErrorAlert'
@@ -24,12 +20,6 @@ interface AuthFormProps {
   alternateTo: string
   onSubmit: (email: string, password: string) => Promise<void>
 }
-
-const perks = [
-  { icon: CalendarIcon, label: 'Browse upcoming events' },
-  { icon: TicketIcon, label: 'Book seats in seconds' },
-  { icon: MapPinIcon, label: 'Find every booking in My Bookings' },
-]
 
 export function AuthForm({
   heading,
@@ -86,40 +76,15 @@ export function AuthForm({
             </span>
           </div>
 
-          <div className="max-w-md">
-            <p className="font-display text-4xl leading-[1.08] font-semibold tracking-tight sm:text-5xl">
-              Your seat is{' '}
-              <span className="text-gold italic">waiting.</span>
-            </p>
-            <ul className="mt-6 space-y-2.5 text-[15px] text-paper/80">
-              {perks.map(({ icon: Icon, label }) => (
-                <li key={label} className="flex items-center gap-2.5">
-                  <Icon className="size-4.5 shrink-0 text-gold" strokeWidth={2} />
-                  {label}
-                </li>
-              ))}
-            </ul>
-          </div>
 
-          <p className="hidden font-mono text-[11px] tracking-[0.22em] text-paper/50 uppercase lg:block">
-            Box office — est. for tonight&rsquo;s crowd
-          </p>
         </div>
       </div>
 
       <div className="flex flex-1 items-center justify-center bg-playbill-dots px-4 py-10 sm:px-8">
         <div className="w-full max-w-sm">
-          <p className="font-mono text-[11px] font-medium tracking-[0.22em] text-marquee uppercase">
-            {isRegister ? 'New account' : 'Welcome back'}
-          </p>
-          <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight">
+          <h1 className="font-display text-4xl font-semibold tracking-tight">
             {heading}
           </h1>
-          <p className="mt-2 text-[15px] text-ink-mute">
-            {isRegister
-              ? 'Create an account to book events and track them in My Bookings.'
-              : 'Sign in to book events and manage your tickets.'}
-          </p>
 
           {notice && (
             <p className="mt-5 rounded-xl border border-gold/60 border-l-4 border-l-gold bg-gold-soft px-4 py-3 text-sm text-ink">
