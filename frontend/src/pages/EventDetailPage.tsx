@@ -5,11 +5,16 @@ import { useAuth } from '../auth/auth-context'
 import { AdminEventControls } from '../components/AdminEventControls'
 import { AppShell } from '../components/AppShell'
 import { BookingControl } from '../components/BookingControl'
+import { ErrorAlert } from '../components/ErrorAlert'
 import { EventMeta } from '../components/EventMeta'
+import { ArrowLeftIcon, TicketIcon } from '../components/icons'
+import { EventDetailSkeleton } from '../components/Skeleton'
+import { cardClassName } from '../components/uiClasses'
+import { formatCount } from '../format'
 
 export function EventDetailPage() {
   const { id } = useParams<{ id: string }>()
-  const { token } = useAuth()
+  const { token, isAdmin } = useAuth()
 
   const {
     data: event,
@@ -34,37 +39,74 @@ export function EventDetailPage() {
 
   return (
     <AppShell>
-      <Link to="/" className="text-sm font-medium text-neutral-900 underline">
+      <Link
+        to="/"
+        className="inline-flex items-center gap-1.5 text-sm font-semibold text-marquee transition-[color,opacity] duration-150 ease-out-strong hover:text-marquee-dark active:opacity-70"
+      >
+        <ArrowLeftIcon className="size-4" strokeWidth={2} />
         Back to events
       </Link>
 
-      {error && (
-        <p
-          role="alert"
-          className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700"
-        >
-          {error}
-        </p>
-      )}
+      {error && <ErrorAlert message={error} />}
 
-      {loading && (
-        <p role="status" className="mt-4 text-neutral-600">
-          Loading event…
-        </p>
-      )}
+      {loading && <EventDetailSkeleton />}
 
       {event && (
-        <div className="mt-4 rounded-xl border border-neutral-200 bg-white p-6">
-          <h1 className="text-2xl font-semibold">{event.name}</h1>
-          <p className="mt-1 text-sm text-neutral-600">
-            EventCode: {event.eventCode}
-          </p>
-          <EventMeta event={event} />
-          <p className="mt-1 text-sm text-neutral-600">
-            Capacity: {event.capacity}
-          </p>
-          <AdminEventControls event={event} />
-          <BookingControl event={event} />
+        <div className="mt-5">
+          <div className="relative overflow-hidden rounded-3xl border border-ink bg-ink p-6 text-paper shadow-panel sm:p-8">
+            <TicketIcon
+              className="pointer-events-none absolute -right-8 -bottom-10 size-52 rotate-12 text-white/[0.07]"
+              strokeWidth={1}
+            />
+            <div className="relative">
+              <h1
+                dir="auto"
+                className="max-w-2xl font-display text-4xl leading-[1.08] font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-5xl"
+              >
+                {event.name}
+              </h1>
+              <p className="mt-3 text-sm text-paper/70">
+                Event code:{' '}
+                <span className="font-mono font-medium break-anywhere text-gold [overflow-wrap:anywhere]">
+                  {event.eventCode}
+                </span>
+              </p>
+              <EventMeta event={event} tone="dark" />
+            </div>
+          </div>
+
+          <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+            <section
+              className={`${cardClassName} p-6`}
+            >
+              <h2 className="font-display text-xl font-semibold tracking-tight text-ink">
+                Listing details
+              </h2>
+              <p className="mt-3 text-sm text-ink-soft tabular-nums">
+                Capacity: {formatCount(event.capacity)}
+              </p>
+            </section>
+
+            <section
+              className={`${cardClassName} p-6 lg:sticky lg:top-24`}
+            >
+              <h2 className="font-display text-xl font-semibold tracking-tight text-ink">
+                Book tickets
+              </h2>
+              <BookingControl event={event} />
+            </section>
+          </div>
+
+          {isAdmin && (
+            <section
+              className={`${cardClassName} mt-6 p-6`}
+            >
+              <h2 className="font-display text-xl font-semibold tracking-tight text-ink">
+                Box office
+              </h2>
+              <AdminEventControls event={event} />
+            </section>
+          )}
         </div>
       )}
     </AppShell>

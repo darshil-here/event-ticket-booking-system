@@ -1,1 +1,175 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Geist", ui-sans-system, system-ui, -apple-system, "Segoe UI",
+    Roboto, sans-serif;
+  --font-display: "Geist", ui-sans-system, system-ui, -apple-system, "Segoe UI",
+    Roboto, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Marquee playbill palette: warm paper, warm ink, one stamped red,
+     foil gold used sparingly, jewel category spines. */
+  --color-paper: #faf5ec;
+  --color-cream: #fffdf8;
+  --color-ink: #1c1814;
+  --color-ink-soft: #38312a;
+  --color-ink-mute: #6f6557;
+  --color-line: #e4d9c6;
+  --color-line-strong: #cbbfab;
+
+  --color-marquee: #b5381d;
+  --color-marquee-dark: #8f2b14;
+  --color-marquee-tint: #fbe9e0;
+
+  --color-gold: #e3b341;
+  --color-gold-soft: #f7ecd2;
+
+  --color-leaf: #2e6b34;
+  --color-leaf-tint: #e6f0e2;
+
+  --color-cat-concert: #8c2f39;
+  --color-cat-conference: #1d5c57;
+  --color-cat-sports: #2e6b34;
+  --color-cat-theatre: #5b3a8e;
+  --color-cat-other: #8a6414;
+
+  /* Motion: strong ease-out entrances, 150ms presses. Opacity/colour
+     feedback survives reduced motion; movement does not (base layer). */
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+
+  --shadow-ticket: 0 1px 2px oklch(0.12 0.02 60 / 0.05),
+    0 16px 32px -16px oklch(0.12 0.02 60 / 0.22);
+  --shadow-panel: 0 1px 0 oklch(0.12 0.02 60 / 0.04),
+    0 24px 48px -24px oklch(0.12 0.02 60 / 0.35);
+
+  --animate-skeleton: skeleton-pulse 1.6s var(--ease-in-out-strong) infinite;
+
+  @keyframes skeleton-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.45;
+    }
+  }
+
+}
+
+/* Subtle printed dot grain for paper surfaces. */
+@utility bg-playbill-dots {
+  background-image: radial-gradient(
+    oklch(0.12 0.02 60 / 0.055) 1px,
+    transparent 1px
+  );
+  background-size: 22px 22px;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    /* Reserve the scrollbar gutter so the page never gains/loses ~15px
+       of width when content height crosses the fold (skeleton -> data). */
+    scrollbar-gutter: stable;
+    scrollbar-color: var(--color-line-strong) var(--color-paper);
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none;
+  }
+
+  body {
+    background-color: var(--color-paper);
+    overscroll-behavior: none;
+  }
+
+  /* Tailwind v4 leaves buttons with the default arrow cursor. */
+  button {
+    cursor: pointer;
+  }
+
+  ::selection {
+    background-color: var(--color-gold);
+    color: var(--color-ink);
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--color-marquee);
+    outline-offset: 2px;
+  }
+
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline-offset: 0;
+  }
+
+  /* Gentler, not zero: drop movement (entrances, pulses, transforms,
+     accordion height) but keep short opacity/colour transitions. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition-property: opacity, background-color, color, border-color,
+        box-shadow !important;
+      transition-duration: 120ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* Inline success notices (booking confirmed, event created, seats
+     added): enter softly on mount instead of teleporting into the flow.
+     Transform/opacity only, strong ease-out at 200ms. Under reduced
+     motion the global block drops the transform transition, leaving a
+     gentle opacity fade. */
+  .notice-enter {
+    opacity: 1;
+    transform: translateY(0);
+    transition:
+      opacity 200ms var(--ease-out-strong),
+      transform 200ms var(--ease-out-strong);
+
+    @starting-style {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+}
+
+/* Mobile platform baseline (unlayered so it wins over the 15px utility
+   input sizes): no double-tap zoom delay, no long-press selection on
+   controls, 16px inputs so iOS Safari does not zoom on focus, and
+   40px minimum button targets under a coarse pointer. */
+button,
+a,
+[role='button'] {
+  touch-action: manipulation;
+}
+
+button,
+[role='button'] {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  button {
+    min-height: 40px;
+  }
+}

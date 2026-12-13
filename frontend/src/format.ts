@@ -8,9 +8,37 @@ const dateFormatter = new Intl.DateTimeFormat('en-IN', {
   timeStyle: 'short',
 })
 
-/** Render integer paise as Indian rupees (paise / 100) in the en-IN locale. */
-export function formatPricePaise(pricePaise: number): string {
+/**
+ * Render integer paise as Indian rupees (paise / 100) in the en-IN locale.
+ * BigInt inputs (exact products of two INT4 values) stay exact instead of
+ * rounding through a float.
+ */
+export function formatPricePaise(pricePaise: number | bigint): string {
+  if (typeof pricePaise === 'bigint') {
+    const whole = pricePaise / 100n
+    const remainder = pricePaise % 100n
+    const fraction = String(remainder < 0n ? -remainder : remainder).padStart(2, '0')
+    // Format the whole-rupee BigInt exactly, then swap the ".00" for the
+    // true paise remainder.
+    return priceFormatter.format(whole).replace(/\.\d{2}$/, `.${fraction}`)
+  }
   return priceFormatter.format(pricePaise / 100)
+}
+
+const countFormatter = new Intl.NumberFormat('en-IN', {
+  maximumFractionDigits: 0,
+})
+
+/** Render a whole-number count with locale grouping: 1000000 -> "10,00,000". */
+export function formatCount(count: number): string {
+  return countFormatter.format(count)
+}
+
+/** Render a seat count with correct singular/plural: "1 seat available". */
+export function seatsAvailableText(seatsAvailable: number): string {
+  return seatsAvailable === 1
+    ? '1 seat available'
+    : `${formatCount(seatsAvailable)} seats available`
 }
 
 /** Render an ISO start instant in the viewer's local timezone. */

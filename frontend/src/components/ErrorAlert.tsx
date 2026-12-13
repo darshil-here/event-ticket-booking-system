@@ -1,4 +1,5 @@
 import type { FieldIssue } from '../api/client'
+import { AlertIcon } from './icons'
 
 /**
  * The shared error banner: the server message plus any per-field details,
@@ -16,14 +17,17 @@ export function ErrorAlert({
   return (
     <p
       role="alert"
-      className={`rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 ${className}`}
+      className={`flex gap-2.5 rounded-xl border border-marquee/25 border-l-4 border-l-marquee bg-marquee-tint px-4 py-3 text-sm text-ink ${className}`}
     >
-      <span>{message}</span>
-      {issues.map((issue) => (
-        <span key={`${issue.field}:${issue.message}`} className="mt-1 block">
-          {issue.message}
-        </span>
-      ))}
+      <AlertIcon className="mt-0.5 size-4 shrink-0 text-marquee" strokeWidth={2} />
+      <span>
+        <span>{message}</span>
+        {issues.map((issue) => (
+          <span key={`${issue.field}:${issue.message}`} className="mt-1 block">
+            {issue.message}
+          </span>
+        ))}
+      </span>
     </p>
   )
 }

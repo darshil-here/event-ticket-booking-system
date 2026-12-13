@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import {
   fetchMyBookings,
   type BookingStatus,
@@ -21,6 +21,9 @@ export function useMyBookings(
   return useQuery<BookingsPage>({
     queryKey: [...MY_BOOKINGS_QUERY_KEY, status, page, limit],
     queryFn: () => fetchMyBookings(token as string, status, page, limit),
+    // As with event search: status/page changes swap in place over the
+    // previous page instead of collapsing to a skeleton.
+    placeholderData: keepPreviousData,
     enabled: token !== null,
   })
 }

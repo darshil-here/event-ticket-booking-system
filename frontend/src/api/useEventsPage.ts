@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import {
   buildEventSearchQuery,
   fetchEvents,
@@ -36,6 +36,10 @@ export function useEventSearch(
   return useQuery<EventsPage>({
     queryKey: ['events', 'search', queryString],
     queryFn: () => searchEvents(token as string, params),
+    // Keep the previous page on screen while a filter/page change loads
+    // (the backend can cold-start for tens of seconds): the list swaps in
+    // place instead of collapsing to a skeleton and jumping back.
+    placeholderData: keepPreviousData,
     enabled: token !== null,
   })
 }
