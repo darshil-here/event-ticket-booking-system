@@ -9,6 +9,7 @@ import {
 } from '../api/client'
 import { useEventSearch } from '../api/useEventsPage'
 import { useAuth } from '../auth/auth-context'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import { AppShell } from '../components/AppShell'
 import { BookingControl } from '../components/BookingControl'
 import { ErrorAlert } from '../components/ErrorAlert'
@@ -34,24 +35,6 @@ const PAGE_SIZE = 20
 const TEXT_DEBOUNCE_MS = 300
 
 const MOBILE_FILTERS_QUERY = '(max-width: 639px)'
-
-/** True when the mobile (<640px) filters layout applies; guard jsdom. */
-function useMobileFiltersLayout(): boolean {
-  const [isMobile, setIsMobile] = useState(() => {
-    try {
-      return window.matchMedia(MOBILE_FILTERS_QUERY).matches
-    } catch {
-      return false
-    }
-  })
-  useEffect(() => {
-    const query = window.matchMedia(MOBILE_FILTERS_QUERY)
-    const onChange = (event: MediaQueryListEvent) => setIsMobile(event.matches)
-    query.addEventListener('change', onChange)
-    return () => query.removeEventListener('change', onChange)
-  }, [])
-  return isMobile
-}
 
 /** Parse a rupees price draft: blank is unbounded, anything else must convert. */
 function parsePriceDraft(input: string): {
@@ -95,7 +78,7 @@ export function HomePage() {
   // Mobile filters start collapsed so events are visible immediately;
   // at >=640px the panel is always shown (see the sm: classes below).
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const isMobileLayout = useMobileFiltersLayout()
+  const isMobileLayout = useMediaQuery(MOBILE_FILTERS_QUERY)
 
   const [minPriceInput, setMinPriceInput] = useState(() =>
     paiseStringToRupeesInput(urlMinPricePaise),

@@ -11,15 +11,25 @@ import {
 import { useEventSearch } from '../api/useEventsPage'
 import { MY_BOOKINGS_QUERY_KEY } from '../api/useMyBookings'
 import { useAuth } from '../auth/auth-context'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import { AdminEventControls } from '../components/AdminEventControls'
 import { AppShell } from '../components/AppShell'
 import { EventMeta } from '../components/EventMeta'
+import { ChevronDownIcon } from '../components/icons'
+import { EventListSkeleton } from '../components/Skeleton'
+import {
+  cardClassName,
+  fieldErrorClassName,
+  inputClassName,
+  labelClassName,
+  primaryButtonClassName,
+  secondaryButtonClassName,
+} from '../components/uiClasses'
 import { rupeesToPaise } from '../format'
 
 const PAGE_SIZE = 20
 
-const inputClassName =
-  'mt-1 w-full rounded-md border border-neutral-300 px-3 py-2'
+const BELOW_DESKTOP_QUERY = '(max-width: 1023px)'
 
 export function AdminPage() {
   const { token } = useAuth()
@@ -35,6 +45,11 @@ export function AdminPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+
+  // Below desktop the create form starts collapsed so the events list is
+  // visible right away; at lg+ the two-column layout always shows it.
+  const [createOpen, setCreateOpen] = useState(false)
+  const isBelowDesktop = useMediaQuery(BELOW_DESKTOP_QUERY)
 
   const [listPage, setListPage] = useState(1)
   // The admin list shows past and upcoming events newest-first through
@@ -151,40 +166,70 @@ export function AdminPage() {
 
   const fieldError = (field: string) =>
     fieldErrors[field] ? (
-      <p className="mt-1 text-sm text-red-700">{fieldErrors[field]}</p>
+      <p className={fieldErrorClassName}>{fieldErrors[field]}</p>
     ) : null
 
   return (
     <AppShell>
-      <h1 className="text-2xl font-semibold">Admin</h1>
-      <p className="mt-2 text-neutral-600">
+      <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
+      <p className="mt-2 text-stone-600">
         Create events for the catalogue. The server remains authoritative: only
         admins can create events.
       </p>
 
       {notice && (
-        <p className="mt-4 rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+        <p className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">
           {notice}
         </p>
       )}
 
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
       <form
         onSubmit={(submitEvent) => void handleSubmit(submitEvent)}
-        className="mt-6 space-y-4 rounded-xl bg-white p-6 shadow"
+        className={`${cardClassName} p-5 lg:sticky lg:top-24`}
       >
-        <h2 className="text-lg font-semibold">Create event</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold tracking-tight">Create event</h2>
+          <button
+            type="button"
+            onClick={() => setCreateOpen((open) => !open)}
+            aria-expanded={createOpen}
+            aria-controls="create-event-panel"
+            className={`${secondaryButtonClassName} inline-flex items-center gap-1.5 lg:hidden`}
+          >
+            {createOpen ? 'Hide form' : 'Show form'}
+            <ChevronDownIcon
+              className={`size-4 transition-transform duration-150 ease-out-strong ${
+                createOpen ? 'rotate-180' : ''
+              }`}
+              strokeWidth={2}
+            />
+          </button>
+        </div>
 
         {formError && (
           <p
             role="alert"
-            className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700"
+            className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800"
           >
             {formError}
           </p>
         )}
 
+        <div
+          id="create-event-panel"
+          inert={!createOpen && isBelowDesktop}
+          className={`grid transition-[grid-template-rows,opacity] duration-[250ms] ease-out-strong ${
+            createOpen
+              ? 'grid-rows-[1fr] opacity-100'
+              : 'grid-rows-[0fr] opacity-0'
+          } lg:grid-rows-[1fr] lg:opacity-100`}
+        >
+          <div className="min-h-0 overflow-hidden">
+            <div className="space-y-4 pt-4">
+
         <div>
-          <label htmlFor="event-code" className="block text-sm font-medium">
+          <label htmlFor="event-code" className={labelClassName}>
             Event code
           </label>
           <input
@@ -197,7 +242,7 @@ export function AdminPage() {
         </div>
 
         <div>
-          <label htmlFor="event-name" className="block text-sm font-medium">
+          <label htmlFor="event-name" className={labelClassName}>
             Name
           </label>
           <input
@@ -210,7 +255,7 @@ export function AdminPage() {
         </div>
 
         <div>
-          <label htmlFor="event-venue" className="block text-sm font-medium">
+          <label htmlFor="event-venue" className={labelClassName}>
             Venue
           </label>
           <input
@@ -225,7 +270,7 @@ export function AdminPage() {
         <div>
           <label
             htmlFor="event-category"
-            className="block text-sm font-medium"
+            className={labelClassName}
           >
             Category
           </label>
@@ -247,7 +292,7 @@ export function AdminPage() {
         </div>
 
         <div>
-          <label htmlFor="event-start" className="block text-sm font-medium">
+          <label htmlFor="event-start" className={labelClassName}>
             Start
           </label>
           <input
@@ -263,7 +308,7 @@ export function AdminPage() {
         </div>
 
         <div>
-          <label htmlFor="event-price" className="block text-sm font-medium">
+          <label htmlFor="event-price" className={labelClassName}>
             Ticket price (INR)
           </label>
           <input
@@ -279,7 +324,7 @@ export function AdminPage() {
         <div>
           <label
             htmlFor="event-capacity"
-            className="block text-sm font-medium"
+            className={labelClassName}
           >
             Capacity
           </label>
@@ -298,46 +343,48 @@ export function AdminPage() {
         <button
           type="submit"
           disabled={createMutation.isPending}
-          className="rounded-md bg-neutral-900 px-4 py-2 text-white disabled:opacity-50"
+          className={`${primaryButtonClassName} w-full`}
         >
           Create event
         </button>
+            </div>
+          </div>
+        </div>
       </form>
 
-      <h2 className="mt-10 text-lg font-semibold">All events</h2>
+      <section aria-label="All events" className="min-w-0">
+      <h2 className="text-lg font-semibold tracking-tight">All events</h2>
 
       {listError && (
         <p
           role="alert"
-          className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700"
+          className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800"
         >
           {listError}
         </p>
       )}
 
-      {listLoading && (
-        <p role="status" className="mt-4 text-neutral-600">
-          Loading events…
-        </p>
-      )}
+      {listLoading && <EventListSkeleton label="Loading events…" />}
 
       {listResult && listResult.total === 0 && (
-        <p className="mt-4 text-neutral-600">
+        <p className="mt-4 text-stone-600">
           No events yet. Create the first one above.
         </p>
       )}
 
       {listResult && listResult.data.length > 0 && (
-        <ul className="mt-4 space-y-3">
+        <ul className="mt-4 space-y-4">
           {listResult.data.map((event) => (
-            <li
-              key={event.id}
-              className="rounded-xl border border-neutral-200 bg-white p-4"
-            >
-              <p className="font-medium">{event.name}</p>
-              <p className="text-sm text-neutral-600">{event.eventCode}</p>
+            <li key={event.id} className={`${cardClassName} p-5`}>
+              <p className="font-semibold tracking-tight">{event.name}</p>
+              <p className="mt-0.5 text-sm text-stone-600">
+                Event code:{' '}
+                <span className="font-mono font-medium text-stone-800">
+                  {event.eventCode}
+                </span>
+              </p>
               <EventMeta event={event} />
-              <p className="mt-1 text-sm text-neutral-600">
+              <p className="mt-2.5 text-sm text-stone-600 tabular-nums">
                 Capacity: {event.capacity}
               </p>
               <AdminEventControls event={event} showDelete />
@@ -352,11 +399,11 @@ export function AdminPage() {
             type="button"
             onClick={() => setListPage((previous) => Math.max(1, previous - 1))}
             disabled={listPage <= 1}
-            className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 disabled:opacity-50"
+            className={secondaryButtonClassName}
           >
             Previous
           </button>
-          <span className="text-sm text-neutral-600">
+          <span className="text-sm text-stone-600 tabular-nums">
             Page {listPage} of {totalPages}
           </span>
           <button
@@ -365,12 +412,14 @@ export function AdminPage() {
               setListPage((previous) => Math.min(totalPages, previous + 1))
             }
             disabled={listPage >= totalPages}
-            className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 disabled:opacity-50"
+            className={secondaryButtonClassName}
           >
             Next
           </button>
         </div>
       )}
+      </section>
+      </div>
     </AppShell>
   )
 }

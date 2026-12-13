@@ -11,6 +11,15 @@ import { MY_BOOKINGS_QUERY_KEY, useMyBookings } from '../api/useMyBookings'
 import { useAuth } from '../auth/auth-context'
 import { AppShell } from '../components/AppShell'
 import { ErrorAlert } from '../components/ErrorAlert'
+import { CalendarIcon, MapPinIcon } from '../components/icons'
+import { BookingListSkeleton } from '../components/Skeleton'
+import {
+  cardClassName,
+  dangerButtonClassName,
+  inputClassName,
+  labelClassName,
+  secondaryButtonClassName,
+} from '../components/uiClasses'
 import { formatEventStart, formatPricePaise } from '../format'
 
 const PAGE_SIZE = 20
@@ -68,28 +77,28 @@ function CancelBookingControl({ booking, now }: { booking: Booking; now: number 
             setFormError(null)
             setConfirming(true)
           }}
-          className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100"
+          className={secondaryButtonClassName}
         >
           Cancel booking
         </button>
       )}
       {eligible && confirming && (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm text-neutral-700">
+          <p className="text-sm text-stone-700">
             Cancel this booking? Its seats will be released.
           </p>
           <button
             type="button"
             onClick={() => void handleConfirm()}
             disabled={cancelMutation.isPending}
-            className="rounded-md bg-red-700 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+            className={dangerButtonClassName}
           >
             Confirm cancellation
           </button>
           <button
             type="button"
             onClick={() => setConfirming(false)}
-            className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100"
+            className={secondaryButtonClassName}
           >
             Keep booking
           </button>
@@ -136,17 +145,17 @@ export function MyBookingsPage() {
 
   return (
     <AppShell>
-      <h1 className="text-2xl font-semibold">My Bookings</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">My Bookings</h1>
 
-      <div className="mt-4 rounded-xl border border-neutral-200 bg-white p-4">
-        <label htmlFor="my-bookings-status" className="block text-sm font-medium">
+      <div className={`mt-5 ${cardClassName} p-4 sm:p-5`}>
+        <label htmlFor="my-bookings-status" className={labelClassName}>
           Status
         </label>
         <select
           id="my-bookings-status"
           value={statusFilter ?? ''}
           onChange={(changeEvent) => handleStatusChange(changeEvent.target.value)}
-          className="mt-1 w-full rounded-md border border-neutral-300 px-3 py-2 sm:w-56"
+          className={`${inputClassName} sm:w-56`}
         >
           <option value="">All statuses</option>
           <option value="confirmed">Confirmed</option>
@@ -156,14 +165,10 @@ export function MyBookingsPage() {
 
       {error && <ErrorAlert message={error} />}
 
-      {loading && (
-        <p role="status" className="mt-4 text-neutral-600">
-          Loading bookings…
-        </p>
-      )}
+      {loading && <BookingListSkeleton />}
 
       {result && result.total === 0 && (
-        <p className="mt-4 text-neutral-600">
+        <p className="mt-4 text-stone-600">
           {statusFilter === null
             ? 'No bookings yet.'
             : 'No bookings match this status.'}
@@ -171,30 +176,41 @@ export function MyBookingsPage() {
       )}
 
       {result && result.data.length > 0 && (
-        <ul className="mt-4 space-y-3">
+        <ul className="mt-5 space-y-4">
           {result.data.map((booking) => (
-            <li
-              key={booking.id}
-              className="rounded-xl border border-neutral-200 bg-white p-4"
-            >
-              <Link
-                to={`/events/${booking.eventId}`}
-                className="font-medium text-neutral-900 hover:underline"
-              >
-                {booking.event.name}
-              </Link>
-              <ul className="mt-1 space-y-0.5 text-sm text-neutral-600">
-                <li>{booking.event.venue}</li>
-                <li>
+            <li key={booking.id} className={`${cardClassName} p-5`}>
+              <div className="flex items-start justify-between gap-3">
+                <Link
+                  to={`/events/${booking.eventId}`}
+                  className="text-base font-semibold tracking-tight text-stone-900 transition-colors duration-150 ease-out-strong hover:text-brand-700 hover:underline hover:underline-offset-2"
+                >
+                  {booking.event.name}
+                </Link>
+                <span
+                  className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset ${
+                    booking.status === 'confirmed'
+                      ? 'bg-emerald-100 text-emerald-800 ring-emerald-200'
+                      : 'bg-stone-100 text-stone-700 ring-stone-300'
+                  }`}
+                >
+                  {booking.status}
+                </span>
+              </div>
+              <ul className="mt-2.5 space-y-1.5 text-sm text-stone-600">
+                <li className="flex items-center gap-1.5">
+                  <MapPinIcon className="size-4 shrink-0 text-stone-400" />
+                  {booking.event.venue}
+                </li>
+                <li className="flex items-center gap-1.5">
+                  <CalendarIcon className="size-4 shrink-0 text-stone-400" />
                   {booking.event.category} · Starts{' '}
                   {formatEventStart(booking.event.startsAt)}
                 </li>
-                <li>
-                  {booking.tickets} {booking.tickets === 1 ? 'ticket' : 'tickets'} ·
-                  Total: {formatPricePaise(booking.totalPricePaise)}
-                </li>
-                <li>
-                  Status: <span className="font-medium">{booking.status}</span>
+                {/* One text element holding the ticket count, the event's
+                    current unit price, and the total snapshotted at booking
+                    time, so a later price change is visible at a glance. */}
+                <li className="pt-0.5 font-mono text-[13px] text-stone-700 tabular-nums">
+                  {`${booking.tickets} ${booking.tickets === 1 ? 'ticket' : 'tickets'} · ${formatPricePaise(booking.event.pricePaise)} each · Total paid: ${formatPricePaise(booking.totalPricePaise)}`}
                 </li>
               </ul>
               <CancelBookingControl booking={booking} now={now} />
@@ -209,11 +225,11 @@ export function MyBookingsPage() {
             type="button"
             onClick={() => setPage((previous) => Math.max(1, previous - 1))}
             disabled={page <= 1}
-            className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 disabled:opacity-50"
+            className={secondaryButtonClassName}
           >
             Previous
           </button>
-          <span className="text-sm text-neutral-600">
+          <span className="text-sm text-stone-600 tabular-nums">
             Page {page} of {totalPages}
           </span>
           <button
@@ -222,7 +238,7 @@ export function MyBookingsPage() {
               setPage((previous) => Math.min(totalPages, previous + 1))
             }
             disabled={page >= totalPages}
-            className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 disabled:opacity-50"
+            className={secondaryButtonClassName}
           >
             Next
           </button>
