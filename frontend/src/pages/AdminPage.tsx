@@ -428,12 +428,12 @@ export function AdminPage() {
                           className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-ink/10"
                         >
                           <div
-                            className={`h-full rounded-full transition-[width] duration-300 ease-out-strong ${
+                            className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-out-strong ${
                               event.seatsAvailable === 0
                                 ? 'bg-marquee'
                                 : 'bg-leaf'
                             }`}
-                            style={{ width: `${fillPercent}%` }}
+                            style={{ transform: `scaleX(${fillPercent / 100})` }}
                           />
                         </div>
                       </div>
