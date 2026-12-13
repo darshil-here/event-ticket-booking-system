@@ -541,7 +541,7 @@ export function HomePage() {
                         <Link
                           to={`/events/${event.id}`}
                           dir="auto"
-                          className="font-display text-[1.4rem] leading-snug font-semibold tracking-tight text-ink underline-offset-4 [overflow-wrap:anywhere] transition-colors duration-150 ease-out-strong hover:text-marquee hover:underline"
+                          className="font-display text-[1.4rem] leading-snug font-semibold tracking-tight text-ink underline-offset-4 [overflow-wrap:anywhere] transition-[color,opacity] duration-150 ease-out-strong hover:text-marquee hover:underline active:opacity-70"
                         >
                           {event.name}
                         </Link>

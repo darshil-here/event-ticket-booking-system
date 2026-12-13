@@ -41,7 +41,7 @@ export function EventDetailPage() {
     <AppShell>
       <Link
         to="/"
-        className="inline-flex items-center gap-1.5 text-sm font-semibold text-marquee transition-colors duration-150 ease-out-strong hover:text-marquee-dark"
+        className="inline-flex items-center gap-1.5 text-sm font-semibold text-marquee transition-[color,opacity] duration-150 ease-out-strong hover:text-marquee-dark active:opacity-70"
       >
         <ArrowLeftIcon className="size-4" strokeWidth={2} />
         Back to events

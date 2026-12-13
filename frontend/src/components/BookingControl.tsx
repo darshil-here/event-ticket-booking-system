@@ -113,7 +113,7 @@ export function BookingControl({ event }: { event: EventItem }) {
         Tickets
       </label>
       <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
-        <div className="flex items-center rounded-lg border border-line-strong bg-white shadow-[inset_0_1px_2px_oklch(0.12_0.02_60/0.05)] transition-colors duration-150 ease-out-strong focus-within:border-ink">
+        <div className="flex items-center rounded-lg border border-line-strong bg-white shadow-[inset_0_1px_2px_oklch(0.12_0.02_60/0.05)] transition-[border-color,box-shadow] duration-150 ease-out-strong focus-within:border-ink focus-within:ring-2 focus-within:ring-marquee/40">
           <button
             type="button"
             aria-label="Decrease ticket count"

@@ -184,7 +184,7 @@ export function AuthForm({
             {alternatePrompt}{' '}
             <Link
               to={alternateTo}
-              className="font-semibold text-marquee underline-offset-4 transition-colors duration-150 ease-out-strong hover:text-marquee-dark hover:underline"
+              className="font-semibold text-marquee underline-offset-4 transition-[color,opacity] duration-150 ease-out-strong hover:text-marquee-dark hover:underline active:opacity-70"
             >
               {alternateLinkLabel}
             </Link>

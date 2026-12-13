@@ -19,7 +19,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       : location.pathname === path
 
   const navLinkClass = (path: string) =>
-    `inline-flex min-h-10 items-center rounded-full px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-[background-color,color] duration-150 ease-out-strong ${
+    `inline-flex min-h-10 items-center rounded-full px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-[background-color,color,transform] duration-150 ease-out-strong active:scale-[0.97] ${
       isActive(path)
         ? 'bg-paper text-ink shadow-sm'
         : 'text-paper/75 hover:bg-white/10 hover:text-paper'

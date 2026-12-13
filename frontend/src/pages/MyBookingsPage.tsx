@@ -234,7 +234,7 @@ export function MyBookingsPage() {
                   <Link
                     to={`/events/${booking.eventId}`}
                     dir="auto"
-                    className="font-display text-[1.35rem] leading-snug font-semibold tracking-tight text-ink underline-offset-4 [overflow-wrap:anywhere] transition-colors duration-150 ease-out-strong hover:text-marquee hover:underline"
+                    className="font-display text-[1.35rem] leading-snug font-semibold tracking-tight text-ink underline-offset-4 [overflow-wrap:anywhere] transition-[color,opacity] duration-150 ease-out-strong hover:text-marquee hover:underline active:opacity-70"
                   >
                     {booking.event.name}
                   </Link>
