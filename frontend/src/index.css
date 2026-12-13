@@ -39,13 +39,10 @@
 
   --shadow-ticket: 0 1px 2px oklch(0.12 0.02 60 / 0.05),
     0 16px 32px -16px oklch(0.12 0.02 60 / 0.22);
-  --shadow-ticket-hover: 0 2px 4px oklch(0.12 0.02 60 / 0.06),
-    0 24px 40px -16px oklch(0.12 0.02 60 / 0.28);
   --shadow-panel: 0 1px 0 oklch(0.12 0.02 60 / 0.04),
     0 24px 48px -24px oklch(0.12 0.02 60 / 0.35);
 
   --animate-skeleton: skeleton-pulse 1.6s var(--ease-in-out-strong) infinite;
-  --animate-rise: rise 0.3s var(--ease-out-strong) both;
 
   @keyframes skeleton-pulse {
     0%,
@@ -57,16 +54,6 @@
     }
   }
 
-  @keyframes rise {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
 }
 
 /* Subtle printed dot grain for paper surfaces. */

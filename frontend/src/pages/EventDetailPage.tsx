@@ -52,7 +52,7 @@ export function EventDetailPage() {
       {loading && <EventDetailSkeleton />}
 
       {event && (
-        <div className="mt-5 animate-rise">
+        <div className="mt-5">
           <div className="relative overflow-hidden rounded-3xl border border-ink bg-ink p-6 text-paper shadow-panel sm:p-8">
             <TicketIcon
               className="pointer-events-none absolute -right-8 -bottom-10 size-52 rotate-12 text-white/[0.07]"

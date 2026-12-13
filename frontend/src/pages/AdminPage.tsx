@@ -180,7 +180,7 @@ export function AdminPage() {
 
   return (
     <AppShell>
-      <header className="animate-rise">
+      <header>
         <p className={eyebrowClassName}>Box office console</p>
         <h1 className={`${pageTitleClassName} mt-2`}>Admin</h1>
         <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-ink-mute">
@@ -386,7 +386,7 @@ export function AdminPage() {
 
           {listResult && listResult.data.length > 0 && (
             <ul className="mt-4 space-y-4">
-              {listResult.data.map((event, index) => {
+              {listResult.data.map((event) => {
                 const fillPercent =
                   event.capacity > 0
                     ? Math.min(
@@ -397,10 +397,7 @@ export function AdminPage() {
                 return (
                   <li
                     key={event.id}
-                    style={{
-                      animationDelay: `${Math.min(index, 8) * 45}ms`,
-                    }}
-                    className="flex animate-rise overflow-hidden rounded-2xl border border-line bg-cream shadow-ticket transition-[transform,box-shadow] duration-200 ease-out-strong hover:-translate-y-0.5 hover:shadow-ticket-hover"
+                    className="flex overflow-hidden rounded-2xl border border-line bg-cream shadow-ticket transition-[border-color] duration-150 ease-out-strong hover:border-line-strong"
                   >
                     <div className="hidden shrink-0 border-r border-dashed border-line-strong bg-paper/70 sm:flex">
                       <EventDateStub startsAt={event.startsAt} />

@@ -267,7 +267,7 @@ export function HomePage() {
 
   return (
     <AppShell>
-      <header className="animate-rise">
+      <header>
         <p className={eyebrowClassName}>Box office — what&rsquo;s on</p>
         <h1 className={`${pageTitleClassName} mt-2`}>Upcoming events</h1>
         <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-ink-mute">
@@ -521,13 +521,10 @@ export function HomePage() {
           >
             {result && result.data.length > 0 && (
               <ul className="mt-4 space-y-4">
-                {result.data.map((event, index) => (
+                {result.data.map((event) => (
                   <li
                     key={event.id}
-                    style={{
-                      animationDelay: `${Math.min(index, 8) * 45}ms`,
-                    }}
-                    className="flex animate-rise overflow-hidden rounded-2xl border border-line bg-cream shadow-ticket transition-[transform,box-shadow] duration-200 ease-out-strong hover:-translate-y-0.5 hover:shadow-ticket-hover"
+                    className="flex overflow-hidden rounded-2xl border border-line bg-cream shadow-ticket transition-[border-color] duration-150 ease-out-strong hover:border-line-strong"
                   >
                     <span
                       aria-hidden="true"

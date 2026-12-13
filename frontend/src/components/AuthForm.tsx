@@ -108,7 +108,7 @@ export function AuthForm({
       </div>
 
       <div className="flex flex-1 items-center justify-center bg-playbill-dots px-4 py-10 sm:px-8">
-        <div className="w-full max-w-sm animate-rise">
+        <div className="w-full max-w-sm">
           <p className="font-mono text-[11px] font-medium tracking-[0.22em] text-marquee uppercase">
             {isRegister ? 'New account' : 'Welcome back'}
           </p>
