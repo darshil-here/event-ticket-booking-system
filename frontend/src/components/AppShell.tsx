@@ -109,22 +109,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         {children}
       </main>
-
-      <footer className="border-t border-line">
-        <div
-          style={{
-            paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))',
-          }}
-          className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-5 sm:px-6"
-        >
-          <p className="font-display text-sm font-semibold text-ink">
-            Event Ticket <span className="text-marquee italic">Booking</span>
-          </p>
-          <p className="font-mono text-[11px] tracking-wide text-ink-mute">
-            All event times are shown in your local timezone.
-          </p>
-        </div>
-      </footer>
     </div>
   )
 }
