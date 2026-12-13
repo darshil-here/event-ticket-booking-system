@@ -227,7 +227,9 @@ export function AdminPage() {
           <div
             id="create-event-panel"
             inert={!createOpen && isBelowDesktop}
-            className={`grid transition-[grid-template-rows,opacity] duration-[250ms] ease-out-strong ${
+            className={`grid transition-[grid-template-rows,opacity] ease-out-strong ${
+              createOpen ? 'duration-[250ms]' : 'duration-[180ms]'
+            } ${
               createOpen
                 ? 'grid-rows-[1fr] opacity-100'
                 : 'grid-rows-[0fr] opacity-0'
@@ -425,7 +427,7 @@ export function AdminPage() {
                           className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-ink/10"
                         >
                           <div
-                            className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-out-strong ${
+                            className={`h-full w-full origin-left rounded-full transition-transform duration-200 ease-in-out-strong ${
                               event.seatsAvailable === 0
                                 ? 'bg-marquee'
                                 : 'bg-leaf'

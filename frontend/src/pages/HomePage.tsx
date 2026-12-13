@@ -320,7 +320,9 @@ export function HomePage() {
           <div
             id="home-filters-panel"
             inert={!filtersOpen && isBelowDesktop}
-            className={`grid transition-[grid-template-rows,opacity] duration-[250ms] ease-out-strong ${
+            className={`grid transition-[grid-template-rows,opacity] ease-out-strong ${
+              filtersOpen ? 'duration-[250ms]' : 'duration-[180ms]'
+            } ${
               filtersOpen
                 ? 'grid-rows-[1fr] opacity-100'
                 : 'grid-rows-[0fr] opacity-0'
