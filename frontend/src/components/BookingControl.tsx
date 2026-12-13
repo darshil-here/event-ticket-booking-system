@@ -188,7 +188,7 @@ export function BookingControl({ event }: { event: EventItem }) {
         <ErrorAlert message={formError} issues={fieldIssues} className="mt-2" />
       )}
       {notice && (
-        <p className="mt-2 flex items-center gap-2 rounded-xl border border-leaf/30 border-l-4 border-l-leaf bg-leaf-tint px-3.5 py-2.5 text-sm text-ink">
+        <p className="notice-enter mt-2 flex items-center gap-2 rounded-xl border border-leaf/30 border-l-4 border-l-leaf bg-leaf-tint px-3.5 py-2.5 text-sm text-ink">
           <CheckIcon className="size-4 shrink-0 text-leaf" strokeWidth={2} />
           {notice}
         </p>

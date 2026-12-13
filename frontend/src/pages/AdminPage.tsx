@@ -190,7 +190,7 @@ export function AdminPage() {
       </header>
 
       {notice && (
-        <p className="mt-5 flex items-center gap-2 rounded-xl border border-leaf/30 border-l-4 border-l-leaf bg-leaf-tint px-4 py-3 text-sm text-ink">
+        <p className="notice-enter mt-5 flex items-center gap-2 rounded-xl border border-leaf/30 border-l-4 border-l-leaf bg-leaf-tint px-4 py-3 text-sm text-ink">
           <CheckIcon className="size-4 shrink-0 text-leaf" strokeWidth={2} />
           {notice}
         </p>

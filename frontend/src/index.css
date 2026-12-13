@@ -124,6 +124,26 @@
   }
 }
 
+@layer components {
+  /* Inline success notices (booking confirmed, event created, seats
+     added): enter softly on mount instead of teleporting into the flow.
+     Transform/opacity only, strong ease-out at 200ms. Under reduced
+     motion the global block drops the transform transition, leaving a
+     gentle opacity fade. */
+  .notice-enter {
+    opacity: 1;
+    transform: translateY(0);
+    transition:
+      opacity 200ms var(--ease-out-strong),
+      transform 200ms var(--ease-out-strong);
+
+    @starting-style {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+}
+
 /* Mobile platform baseline (unlayered so it wins over the 15px utility
    input sizes): no double-tap zoom delay, no long-press selection on
    controls, 16px inputs so iOS Safari does not zoom on focus, and
