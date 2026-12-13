@@ -22,9 +22,9 @@ import { ErrorAlert } from './ErrorAlert'
 import {
   dangerOutlineButtonClassName,
   fieldErrorClassName,
+  inkButtonClassName,
   inputClassName,
   labelClassName,
-  primaryButtonClassName,
   secondaryButtonClassName,
 } from './uiClasses'
 
@@ -143,9 +143,11 @@ function EditEventForm({
   return (
     <form
       onSubmit={(submitEvent) => void handleSubmit(submitEvent)}
-      className="mt-3 space-y-3 rounded-xl border border-brand-100 bg-brand-50/60 p-4"
+      className="mt-2 space-y-3 rounded-xl border border-line-strong border-t-4 border-t-ink bg-paper p-4"
     >
-      <h3 className="text-sm font-semibold">Edit event</h3>
+      <h3 className="font-display text-base font-semibold tracking-tight text-ink">
+        Edit event
+      </h3>
 
       {formError && <ErrorAlert message={formError} className="mt-0" />}
 
@@ -244,7 +246,7 @@ function EditEventForm({
         <button
           type="submit"
           disabled={updateMutation.isPending}
-          className={primaryButtonClassName}
+          className={inkButtonClassName}
         >
           Save changes
         </button>
@@ -346,7 +348,7 @@ function AddSeatsControl({
 
   if (started && !formError && !notice) {
     return (
-      <p className="mt-1 text-sm text-stone-600">
+      <p className="mt-1 text-sm text-ink-mute">
         This event has already started, so it cannot be edited or have seats
         added.
       </p>
@@ -380,7 +382,7 @@ function AddSeatsControl({
           type="button"
           onClick={() => void handleAddSeats()}
           disabled={seats === null || addSeatsMutation.isPending}
-          className={primaryButtonClassName}
+          className={inkButtonClassName}
         >
           Add seats
         </button>
@@ -394,7 +396,7 @@ function AddSeatsControl({
         <ErrorAlert message={formError} issues={fieldIssues} className="mt-2" />
       )}
       {notice && (
-        <p className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">
+        <p className="mt-2 rounded-xl border border-leaf/30 border-l-4 border-l-leaf bg-leaf-tint px-3.5 py-2.5 text-sm text-ink">
           {notice}
         </p>
       )}
@@ -440,7 +442,7 @@ function DeleteEventControl({ event }: { event: EventItem }) {
         Delete
       </button>
       {event.hasBookings && (
-        <p className="mt-1 text-sm text-stone-600">
+        <p className="mt-1 text-sm text-ink-mute">
           Cannot delete an event with bookings.
         </p>
       )}
@@ -480,7 +482,7 @@ export function AdminEventControls({
   const started = Date.parse(event.startsAt) <= now
 
   return (
-    <div className="mt-3">
+    <div className="mt-4 space-y-4 border-t border-dashed border-line-strong pt-4">
       <EditEventControl event={event} started={started} />
       <AddSeatsControl event={event} started={started} />
       {showDelete && <DeleteEventControl event={event} />}

@@ -11,8 +11,8 @@ import { MY_BOOKINGS_QUERY_KEY } from '../api/useMyBookings'
 import { useAuth } from '../auth/auth-context'
 import { formatPricePaise } from '../format'
 import { ErrorAlert } from './ErrorAlert'
+import { CheckIcon, MinusIcon, PlusIcon } from './icons'
 import {
-  inputClassName,
   labelClassName,
   primaryButtonClassName,
 } from './uiClasses'
@@ -70,6 +70,19 @@ export function BookingControl({ event }: { event: EventItem }) {
   const tickets = parseTicketsInput(ticketsText)
   const showInvalidError = tickets === null && ticketsText.trim() !== ''
 
+  const clearMessages = () => {
+    setNotice(null)
+    setFormError(null)
+    setFieldIssues([])
+  }
+
+  const stepTickets = (delta: 1 | -1) => {
+    const base = tickets ?? 1
+    const next = Math.min(INT4_MAX, Math.max(1, base + delta))
+    setTicketsText(String(next))
+    clearMessages()
+  }
+
   const handleBook = async () => {
     if (!token || tickets === null || closed || pending) return
     setNotice(null)
@@ -96,11 +109,20 @@ export function BookingControl({ event }: { event: EventItem }) {
 
   return (
     <div className="mt-4">
-      <div className="flex items-end gap-3">
-        <div>
-          <label htmlFor={inputId} className={labelClassName}>
-            Tickets
-          </label>
+      <label htmlFor={inputId} className={labelClassName}>
+        Tickets
+      </label>
+      <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
+        <div className="flex items-center rounded-lg border border-line-strong bg-white shadow-[inset_0_1px_2px_oklch(0.12_0.02_60/0.05)] transition-colors duration-150 ease-out-strong focus-within:border-ink">
+          <button
+            type="button"
+            aria-label="Decrease ticket count"
+            onClick={() => stepTickets(-1)}
+            disabled={closed || pending || (tickets !== null && tickets <= 1)}
+            className="grid size-10 shrink-0 place-items-center rounded-l-lg text-ink-soft transition-[background-color,transform,opacity] duration-150 ease-out-strong hover:bg-paper active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <MinusIcon className="size-4" strokeWidth={2} />
+          </button>
           <input
             id={inputId}
             inputMode="numeric"
@@ -108,39 +130,57 @@ export function BookingControl({ event }: { event: EventItem }) {
             disabled={closed || pending}
             onChange={(changeEvent) => {
               setTicketsText(changeEvent.target.value)
-              setNotice(null)
-              setFormError(null)
-              setFieldIssues([])
+              clearMessages()
             }}
-            className={`${inputClassName} w-24 max-w-24 tabular-nums`}
+            className="w-14 shrink-0 border-0 bg-transparent py-2.5 text-center text-[15px] font-medium text-ink tabular-nums outline-none disabled:opacity-50"
           />
+          <button
+            type="button"
+            aria-label="Increase ticket count"
+            onClick={() => stepTickets(1)}
+            disabled={
+              closed ||
+              pending ||
+              (tickets !== null &&
+                event.seatsAvailable > 0 &&
+                tickets >= event.seatsAvailable)
+            }
+            className="grid size-10 shrink-0 place-items-center rounded-r-lg text-ink-soft transition-[background-color,transform,opacity] duration-150 ease-out-strong hover:bg-paper active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <PlusIcon className="size-4" strokeWidth={2} />
+          </button>
         </div>
         <button
           type="button"
           onClick={() => void handleBook()}
           disabled={closed || pending || tickets === null}
-          className={primaryButtonClassName}
+          className={`${primaryButtonClassName} px-6`}
         >
           Book
         </button>
       </div>
 
       {tickets !== null && (
-        <p className="mt-1.5 text-sm text-stone-600">
+        <p className="mt-3 border-t border-dashed border-line-strong pt-2.5 text-sm text-ink-mute">
           Total:{' '}
-          <span className="font-mono font-medium text-stone-900 tabular-nums">
+          <span className="font-mono font-semibold text-ink tabular-nums">
             {formatPricePaise(tickets * event.pricePaise)}
           </span>
         </p>
       )}
       {showInvalidError && (
-        <p className="mt-1.5 text-sm text-red-700">
+        <p className="mt-1.5 text-sm text-marquee-dark">
           Enter a whole number of tickets between 1 and {INT4_MAX}.
         </p>
       )}
       {started && (
-        <p className="mt-1.5 text-sm text-stone-600">
+        <p className="mt-1.5 text-sm text-ink-mute">
           This event has already started.
+        </p>
+      )}
+      {soldOut && !started && (
+        <p className="mt-1.5 text-sm text-ink-mute">
+          No seats left for this event.
         </p>
       )}
 
@@ -148,7 +188,8 @@ export function BookingControl({ event }: { event: EventItem }) {
         <ErrorAlert message={formError} issues={fieldIssues} className="mt-2" />
       )}
       {notice && (
-        <p className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">
+        <p className="mt-2 flex items-center gap-2 rounded-xl border border-leaf/30 border-l-4 border-l-leaf bg-leaf-tint px-3.5 py-2.5 text-sm text-ink">
+          <CheckIcon className="size-4 shrink-0 text-leaf" strokeWidth={2} />
           {notice}
         </p>
       )}

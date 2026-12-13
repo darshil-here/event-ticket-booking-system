@@ -75,3 +75,74 @@ export function SlidersIcon({ className, strokeWidth = 1.5 }: IconProps) {
     </svg>
   )
 }
+
+export function ArrowLeftIcon({ className, strokeWidth = 1.5 }: IconProps) {
+  return (
+    <svg {...baseProps(strokeWidth)} className={className}>
+      <path d="M19 12H5" />
+      <path d="m12 19-7-7 7-7" />
+    </svg>
+  )
+}
+
+export function ArrowRightIcon({ className, strokeWidth = 1.5 }: IconProps) {
+  return (
+    <svg {...baseProps(strokeWidth)} className={className}>
+      <path d="M5 12h14" />
+      <path d="m12 5 7 7-7 7" />
+    </svg>
+  )
+}
+
+export function CheckIcon({ className, strokeWidth = 1.5 }: IconProps) {
+  return (
+    <svg {...baseProps(strokeWidth)} className={className}>
+      <path d="M20 6 9 17l-5-5" />
+    </svg>
+  )
+}
+
+export function ClockIcon({ className, strokeWidth = 1.5 }: IconProps) {
+  return (
+    <svg {...baseProps(strokeWidth)} className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </svg>
+  )
+}
+
+export function MinusIcon({ className, strokeWidth = 1.5 }: IconProps) {
+  return (
+    <svg {...baseProps(strokeWidth)} className={className}>
+      <path d="M5 12h14" />
+    </svg>
+  )
+}
+
+export function PlusIcon({ className, strokeWidth = 1.5 }: IconProps) {
+  return (
+    <svg {...baseProps(strokeWidth)} className={className}>
+      <path d="M12 5v14" />
+      <path d="M5 12h14" />
+    </svg>
+  )
+}
+
+export function SearchIcon({ className, strokeWidth = 1.5 }: IconProps) {
+  return (
+    <svg {...baseProps(strokeWidth)} className={className}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m21 21-4.3-4.3" />
+    </svg>
+  )
+}
+
+export function AlertIcon({ className, strokeWidth = 1.5 }: IconProps) {
+  return (
+    <svg {...baseProps(strokeWidth)} className={className}>
+      <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+      <path d="M12 9v4" />
+      <path d="M12 17h.01" />
+    </svg>
+  )
+}

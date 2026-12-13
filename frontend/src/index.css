@@ -1,34 +1,51 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Geist", ui-sans-system, system-ui, -apple-system, "Segoe UI",
-    Roboto, sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: "Instrument Sans", ui-sans-system, system-ui, -apple-system,
+    "Segoe UI", Roboto, sans-serif;
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Brand: indigo primary with a warm paper surface and amber accent. */
-  --color-brand-50: #eef2ff;
-  --color-brand-100: #e0e7ff;
-  --color-brand-200: #c7d2fe;
-  --color-brand-300: #a5b4fc;
-  --color-brand-400: #818cf8;
-  --color-brand-500: #6366f1;
-  --color-brand-600: #4f46e5;
-  --color-brand-700: #4338ca;
-  --color-brand-800: #3730a3;
-  --color-brand-900: #312e81;
+  /* Marquee playbill palette: warm paper, warm ink, one stamped red,
+     foil gold used sparingly, jewel category spines. */
+  --color-paper: #faf5ec;
+  --color-cream: #fffdf8;
+  --color-ink: #1c1814;
+  --color-ink-soft: #38312a;
+  --color-ink-mute: #6f6557;
+  --color-line: #e4d9c6;
+  --color-line-strong: #cbbfab;
 
-  --color-paper: #f6f5f1;
+  --color-marquee: #b5381d;
+  --color-marquee-dark: #8f2b14;
+  --color-marquee-tint: #fbe9e0;
 
-  /* Motion tokens: strong ease-out for entrances, 150ms press feedback,
-     250ms for collapsible panels. No `transition: all`, no ease-in. */
+  --color-gold: #e3b341;
+  --color-gold-soft: #f7ecd2;
+
+  --color-leaf: #2e6b34;
+  --color-leaf-tint: #e6f0e2;
+
+  --color-cat-concert: #8c2f39;
+  --color-cat-conference: #1d5c57;
+  --color-cat-sports: #2e6b34;
+  --color-cat-theatre: #5b3a8e;
+  --color-cat-other: #8a6414;
+
+  /* Motion: strong ease-out entrances, 150ms presses. Opacity/colour
+     feedback survives reduced motion; movement does not (base layer). */
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
 
-  --shadow-card: 0 1px 2px oklch(0 0 0 / 0.05), 0 8px 24px oklch(0 0 0 / 0.06);
-  --shadow-card-hover: 0 2px 4px oklch(0 0 0 / 0.06),
-    0 12px 32px oklch(0 0 0 / 0.09);
+  --shadow-ticket: 0 1px 2px oklch(0.12 0.02 60 / 0.05),
+    0 16px 32px -16px oklch(0.12 0.02 60 / 0.22);
+  --shadow-ticket-hover: 0 2px 4px oklch(0.12 0.02 60 / 0.06),
+    0 24px 40px -16px oklch(0.12 0.02 60 / 0.28);
+  --shadow-panel: 0 1px 0 oklch(0.12 0.02 60 / 0.04),
+    0 24px 48px -24px oklch(0.12 0.02 60 / 0.35);
 
   --animate-skeleton: skeleton-pulse 1.6s ease-in-out infinite;
+  --animate-rise: rise 0.55s var(--ease-out-strong) both;
 
   @keyframes skeleton-pulse {
     0%,
@@ -39,6 +56,26 @@
       opacity: 0.45;
     }
   }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+/* Subtle printed dot grain for paper surfaces. */
+@utility bg-playbill-dots {
+  background-image: radial-gradient(
+    oklch(0.12 0.02 60 / 0.055) 1px,
+    transparent 1px
+  );
+  background-size: 22px 22px;
 }
 
 @layer base {
@@ -46,6 +83,15 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: var(--color-paper);
+  }
+
+  ::selection {
+    background-color: var(--color-gold);
+    color: var(--color-ink);
   }
 
   button {
@@ -57,7 +103,7 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid var(--color-brand-600);
+    outline: 2px solid var(--color-marquee);
     outline-offset: 2px;
   }
 
@@ -67,8 +113,6 @@
     outline-offset: 0;
   }
 
-  /* Reduced motion: keep opacity/colour feedback, drop movement and the
-     skeleton pulse. */
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
